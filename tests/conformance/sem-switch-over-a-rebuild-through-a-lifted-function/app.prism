@@ -1,0 +1,22 @@
+# A `rebuild`'s events followed by its name, `@Switch $!born`, and through a function lifted over it are the same
+# switch (Language ch. 5, "`@Switch` and `@Flatten`": one rule for every dynamic of
+# events). prismc writes no switch for the first, an optimization (`SwitchLine`,
+# prismc/lower/node/switch.prism), and a program must not be able to tell.
+# Written by Claude, 29 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+!Same: fn !unit -> !unit
+fn !Same !e = !e
+
+@births: @unit
+@births:
+    !again <- Ui.Button($label=$"Again")                     # 0
+    $generation <- 0 then $generation + 1 on !again
+    $!born <- rebuild $generation:                          # 1/#g
+        @started                                            # 1/#g/0
+    !named <- @Switch $!born
+    !other <- @Switch (!Same $!born)
+    $named <- 0 then $named + 1 on !named
+    $other <- 0 then $other + 1 on !other
+    Ui.Label($text=$"named={$named} other={$other}")         # 2

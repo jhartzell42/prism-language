@@ -2096,9 +2096,18 @@ fn EntryFlatten wx, t, ?bound:
         &_.flattens <= Push &_.flattens, FlatDef(name=name, outer="entry", generation="", held=False, ty=t)
     ((wx2, (WrDyn (XMethod (XSelf), name, [[XCx]]), [[OwnRead inner]], t)))
 
-# `@Switch $!a`: the event its `rebuild` forwards. Any other dynamic of events (`@Switch
-# (!MergeAll $evs)`, a map over a dynamic list) is refused: its event is not the inner
-# the outer holds.
+# `@Switch $!a`, in one of two lowerings with one meaning (Language ch. 5): at tick n it
+# fires with the event that `$!a` held after n-1, wherever `$!a` came from.
+#
+# The general one is `HeldSwitch`. Where the argument is the name of a `rebuild`'s result,
+# no switch is written: the `rebuild` already forwards its current generation's event
+# (round 46 RD), and the line binds that. This is an optimization and nothing more. A
+# program must behave the same with this branch deleted, so nothing may be fixed here that
+# is not true of `HeldSwitch` too, and no semantics may be read off this branch.
+#
+# The two are held together by sem-ch07-births (this branch), sem-switch-over-a-rebuild-
+# through-a-lifted-function, -a-let and -a-parameter (the same `rebuild` reached otherwise)
+# and sem-switch-hears-the-birth-of-a-for-row (another structural dynamic).
 SwitchLine: unbounded fn Wx, Env, [Arg] -> ((Wx, Wres))
 fn SwitchLine wx, menv, args = match args[0]:
     ? a:
@@ -2122,6 +2131,12 @@ fn SwitchLine wx, menv, args = match args[0]:
 # outer's update event puts the node on the swap list (`{name}_outer_moved`,
 # `Cx::swap_later`), and `swap`, after the tick's propagation, listens to the inner the
 # outer then holds and lets go of the old one.
+#
+# This is the meaning of every `@Switch`, `SwitchLine`'s shortcut included. A bug stands
+# against it: a structural dynamic (a `for`'s or a `rebuild`'s result, a host's tree)
+# holds its new value after n but fires its update event at n+1 (ruling ST), and swapping
+# on the update event listens from n+2, so what a newborn fires in its first tick, n+1, is
+# missed. The tests are named at `SwitchLine`.
 HeldSwitch: unbounded fn Wx, Env, Expr -> ((Wx, Wres))
 fn HeldSwitch wx, menv, x:
     let lx = wx.lx

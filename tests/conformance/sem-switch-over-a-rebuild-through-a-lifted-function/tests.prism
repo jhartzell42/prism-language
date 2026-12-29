@@ -1,0 +1,11 @@
+# The tests of sem-switch-over-a-rebuild-through-a-lifted-function.
+emit Ui.*
+use App.*
+
+test the_same_births_are_heard, @births:
+    build
+    tick
+        => expect Ui.Label(text="named=1 other=1")
+    click Ui.Button(label="Again")
+    tick
+        => expect Ui.Label(text="named=2 other=2")

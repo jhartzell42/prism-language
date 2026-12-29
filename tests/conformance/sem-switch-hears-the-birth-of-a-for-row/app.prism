@@ -1,0 +1,24 @@
+# `@Switch` hears a birth whatever built the newborn (Language ch. 5, "A switch hears the
+# birth, one tick on"): at tick n it hears the event its dynamic held after n-1. A `for`'s
+# gathered result is structural, as a `rebuild`'s is (ruling ST), so a row built at the end
+# of n is in its value after n, and the row's `@started`, at n+1, is heard. The `rebuild`
+# half is sem-ch07-births.
+# Written by Claude, 29 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+# A row's own event, lifted over the row's entry, so that the `for` gathers the events
+# themselves, `$(Nat ==> !unit)`, for the switch to follow.
+!Whichever: fn unit, !unit -> !unit
+fn !Whichever ignore, !e = !e
+
+@births: @unit
+@births:
+    !add <- Ui.Button($label=$"Add")                                    # 0
+    $names <- {{}} then (Insert $names, (Size $names), unit) on !add
+    $starts <- for key, $name <- $names:                               # 1/[key]
+        !started <- @started                                           # 1/[key]/0
+        @ !Whichever $name, !started
+    !heard <- @Switch (!MergeAll (Values $starts))
+    $count <- 0 then $count + (Len !heard)
+    Ui.Label($text=$"heard={$count}")                                  # 2

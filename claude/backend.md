@@ -489,6 +489,11 @@ it make every program an interpreter run, and every type mistake a runtime fault
   whole and tells the port node. The outer's update port (`{name}_ofollow`) calls
   `cx.swap_later`, and `swap`, after the tick's propagation, listens to the inner the
   outer then holds: heard from n+1, with no catch-up (`sem-appB-merge-all-switched`).
+  This is the meaning of every `@Switch`. A `rebuild`'s name as the argument is lowered
+  to the event the `rebuild` forwards, with no switch: an optimization, which no program
+  may be able to tell from the switch (`SwitchLine`). A bug stands against the general
+  form: over a structural dynamic it swaps a tick late, on the update event, and misses
+  what a newborn fires in its first tick (`sem-switch-hears-the-birth-of-a-for-row`).
 - **A generation's own builder over a name of its block** (gap DY): the generation hears
   every block name its `!Updated` nodes or its own builders read (`RowHears`), through
   the block's `{gen}_wrote_{m}_port` (`sem-ch07-generation-rebuild`). A write behind a
