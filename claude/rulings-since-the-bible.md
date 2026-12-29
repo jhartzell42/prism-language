@@ -438,3 +438,16 @@ are kept here, with his words, until they are woven into the Bible. Nothing is r
   (qualified where names collide; a projection `Board.Reason Player` always; forbidding
   the clash): "let's go with a"; and of a collision: "there's no way to disambiguate
   this in favor of the program's own type so default has to be the program's own type".
+
+## 29 December 2026
+
+- **EL** An event field read through a host's tree (`for at, $element <- $tree`, then
+  `Seat.Request(!requests=!requests)`) is heard one tick after the guest fires it, as the
+  tree's structure and its dynamic fields already are (ST). A supplier's own live element
+  is not read through the tree and is untouched. Chosen over hearing it in the tick of the
+  firing, where a request a place fires in its first tick reaches a host whose row for
+  that place is not built yet, so nobody hears it (examples/chess, `remote_game`), and
+  where a request fired in the tick its seat is removed is applied, the removal showing
+  only a tick later (tests/documents/tally, `removed_seat_request_dropped`). Each request
+  round trip read off the tree takes one more tick, so transcripts move. Jimmy, 29
+  December, of Claude's recommendation: "Yes".
