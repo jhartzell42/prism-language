@@ -441,7 +441,7 @@ are kept here, with his words, until they are woven into the Bible. Nothing is r
 
 ## 29 December 2026
 
-- **EL** An event field read through a host's tree (`for at, $element <- $tree`, then
+- **LT** An event field read through a host's tree (`for at, $element <- $tree`, then
   `Seat.Request(!requests=!requests)`) is heard one tick after the guest fires it, as the
   tree's structure and its dynamic fields already are (ST). A supplier's own live element
   is not read through the tree and is untouched. Chosen over hearing it in the tick of the
