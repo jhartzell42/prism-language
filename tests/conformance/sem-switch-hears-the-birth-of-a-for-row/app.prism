@@ -16,8 +16,8 @@ fn !Whichever ignore, !e = !e
 @births:
     !add <- Ui.Button($label=$"Add")                                    # 0
     $names <- {{}} then (Insert $names, (Size $names), unit) on !add
-    $starts <- for key, $name <- $names:                               # 1/[key]
-        !started <- @started                                           # 1/[key]/0
+    $starts <- for k, $name <- $names:                                 # 1/[k]
+        !started <- @started                                           # 1/[k]/0
         @ !Whichever $name, !started
     !heard <- @Switch (!MergeAll (Values $starts))
     $count <- 0 then $count + (Len !heard)

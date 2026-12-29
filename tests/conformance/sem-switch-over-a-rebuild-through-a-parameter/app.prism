@@ -16,7 +16,7 @@ fn @Follow $!events = @Switch $!events
     $!born <- rebuild $generation:                          # 1/#g
         @started                                            # 1/#g/0
     !named <- @Switch $!born
-    !other <- @Follow $!born
+    !other <- @Follow $!born                                 # 2
     $named <- 0 then $named + 1 on !named
     $other <- 0 then $other + 1 on !other
-    Ui.Label($text=$"named={$named} other={$other}")         # 2
+    Ui.Label($text=$"named={$named} other={$other}")         # 3

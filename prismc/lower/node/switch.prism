@@ -2106,7 +2106,7 @@ fn EntryFlatten wx, t, ?bound:
 # is not true of `HeldSwitch` too, and no semantics may be read off this branch.
 #
 # The two are held together by sem-ch07-births (this branch), sem-switch-over-a-rebuild-
-# through-a-lifted-function, -a-let and -a-parameter (the same `rebuild` reached otherwise)
+# through-a-list, -through-a-let and -through-a-parameter (a `rebuild` reached otherwise)
 # and sem-switch-hears-the-birth-of-a-for-row (another structural dynamic).
 SwitchLine: unbounded fn Wx, Env, [Arg] -> ((Wx, Wres))
 fn SwitchLine wx, menv, args = match args[0]:

@@ -1,0 +1,19 @@
+# Derived by hand from Language ch. 5's `@births`, whose switch hears each generation's `@started` in the tick after it is built: the second `rebuild` has the same source and hands its `@started` back in a list, so both counts move together.
+test the_same_births_are_heard
+
+tick 0
+  added:
+    0: Ui.Button(label="Again")
+    3: Ui.Label(text="named=0 other=0")
+
+tick 1
+  changed:
+    3: Ui.Label(text="named=1 other=1")
+
+tick 2
+  in:
+    0: click
+
+tick 3
+  changed:
+    3: Ui.Label(text="named=2 other=2")

@@ -1,4 +1,4 @@
-# The tests of sem-switch-over-a-rebuild-through-a-lifted-function.
+# The tests of sem-switch-over-a-rebuild-through-a-list.
 emit Ui.*
 use App.*
 
