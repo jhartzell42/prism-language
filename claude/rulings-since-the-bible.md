@@ -451,3 +451,8 @@ are kept here, with his words, until they are woven into the Bible. Nothing is r
   only a tick later (tests/documents/tally, `removed_seat_request_dropped`). Each request
   round trip read off the tree takes one more tick, so transcripts move. Jimmy, 29
   December, of Claude's recommendation: "Yes".
+  *On hold the same day:* Jimmy, "I actually don't think I understood [it] fully", asking
+  which hosting is meant and whether it contradicts the Bible. It does: Domains and
+  Documents ch. 5, "A hand-written implementation" ("no tick is added"), and ch. 3,
+  "Timing" (a request fired at n is applied at n, its response at n+1). Not to be
+  implemented until he rules again.
