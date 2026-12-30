@@ -255,6 +255,9 @@ impl<T: Clone> Snapshot<T> {
         };
         *s = Some(next);
         self.moved.set(if moved { Some(cx.tick()) } else { None });
+        if moved {
+            cx.structure_moved();
+        }
         self.marked.set(None);
         moved
     }
@@ -586,41 +589,60 @@ impl<T: Clone + 'static> Event<T> {
     }
     /// The event `f` of this one, a pure transform at each firing (a lifted call).
     pub fn map<U: Clone + 'static>(&self, f: impl Fn(&T) -> U + 'static) -> Event<U> {
-        let port = Rc::new(Port::new());
-        let out = port.clone();
-        let raised = port.clone();
-        self.port.subscribe_above(Rc::new(move |v: &T, cx: &mut Cx| out.fire(f(v), cx)), Rc::new(move |h| raised.raise(h)));
-        Event { owner: self.owner.clone(), port }
+        self.mapped(move |v, _| Some(f(v)))
     }
     /// The event `f` of this one, `f` given each firing's read point: a lifted call that
     /// samples a dynamic at the firing (`(F $d) on !e` as an event value reads `$d` as the
     /// tick opened, Semantics ch. 7).
     pub fn map_at<U: Clone + 'static>(&self, f: impl Fn(&T, &Cx) -> U + 'static) -> Event<U> {
+        self.mapped(move |v, cx| Some(f(v, cx)))
+    }
+    /// An event that fires what `f` gives of this one's firings, and nothing at a `None`,
+    /// from a node of its own ([`MappedNode`]).
+    fn mapped<U: Clone + 'static>(&self, f: impl Fn(&T, &Cx) -> Option<U> + 'static) -> Event<U> {
         let port = Rc::new(Port::new());
-        let out = port.clone();
-        let raised = port.clone();
-        self.port.subscribe_above(
-            Rc::new(move |v: &T, cx: &mut Cx| {
-                let at_firing = f(v, cx);
-                out.fire(at_firing, cx)
+        let (out, raised) = (Rc::downgrade(&port), Rc::downgrade(&port));
+        let handle = self.port.subscribe_above(
+            Rc::new(move |v: &T, cx: &mut Cx| match (out.upgrade(), f(v, cx)) {
+                (Some(out), Some(u)) => out.fire(u, cx),
+                _ => Ok(()),
             }),
-            Rc::new(move |h| raised.raise(h)),
+            Rc::new(move |h| {
+                if let Some(out) = raised.upgrade() {
+                    out.raise(h);
+                }
+            }),
         );
-        Event { owner: self.owner.clone(), port }
+        let node = Rc::new(MappedNode { source: self.clone(), handle });
+        let weak = Rc::downgrade(&node);
+        let fired_by: std::rc::Weak<dyn Node> = weak;
+        port.owned_by(fired_by);
+        Event { owner: Some(node), port }
     }
 }
 
 impl<U: Clone + 'static> Event<Option<U>> {
     /// `!Filter`: the present values.
     pub fn filter_some(&self) -> Event<U> {
-        let port = Rc::new(Port::new());
-        let out = port.clone();
-        let raised = port.clone();
-        self.port.subscribe_above(Rc::new(move |v: &Option<U>, cx: &mut Cx| match v {
-            Some(u) => out.fire(u.clone(), cx),
-            None => Ok(()),
-        }), Rc::new(move |h| raised.raise(h)));
-        Event { owner: self.owner.clone(), port }
+        self.mapped(|v, _| v.clone())
+    }
+}
+
+/// The subscription behind a mapped event ([`Event::map`], [`Event::map_at`],
+/// [`Event::filter_some`]): held by the event value and, while it has a subscriber, by the
+/// event's port ([`Port::owned_by`]). Dropped, it unsubscribes from the source, so an
+/// event mapped in a `rebuild`'s generation leaves nothing on an outer event that outlives
+/// the generation. It holds the source, whose own owner lives as long.
+struct MappedNode<T: Clone + 'static> {
+    source: Event<T>,
+    handle: Handle,
+}
+
+impl<T: Clone + 'static> Node for MappedNode<T> {}
+
+impl<T: Clone + 'static> Drop for MappedNode<T> {
+    fn drop(&mut self) {
+        self.source.port.unsubscribe(self.handle);
     }
 }
 
@@ -712,6 +734,10 @@ impl<T: Clone + 'static> Listen<T> {
     /// As [`Listen::listen`], with `heard`'s height twin: `above` is told the event's
     /// height, at once and each time it rises.
     pub fn listen_above<N: 'static>(&self, ev: &Event<T>, node: &Rc<N>, heard: fn(&Rc<N>, T, &mut Cx), above: fn(&Rc<N>, u32)) {
+        // the event it listens to already: a switch asked again keeps its subscription
+        if self.sub.borrow().as_ref().is_some_and(|(held, _)| held == ev) {
+            return;
+        }
         self.drop_sub();
         let weak = Rc::downgrade(node);
         let told = weak.clone();

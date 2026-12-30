@@ -1,11 +1,12 @@
-# Derived by hand from Type System ch. 5: the children of the fork are its two trees, of the folder its array's, its optional's, then its map's in key order; the rose's two are inside tuples; the book's one is its sequel, its shelf not looked into; a `Nat` nests nothing.
+# Derived by hand from Type System ch. 5: the children of the fork are its two trees, of the folder its array's, its optional's, then its map's in key order; the rose's two are inside tuples; the book's one is its sequel, its shelf not looked into; a `Nat` nests nothing; the cluster has the three of its non-empty array.
 test the_nested_values_in_field_order
 
 tick 0
   added:
-    0: Ui.Label(text="[[Fork (Leaf 1), 2, (Leaf 3), Leaf 5]]")
+    0: Ui.Label(text="[[(Fork (Leaf 1), 2, (Leaf 3)), (Leaf 5)]]")
     1: Ui.Label(text="[[]] 5")
     2: Ui.Label(text="[[\"a\", \"b\", \"c\", \"d\", \"e\"]] 6")
     3: Ui.Label(text="2")
     4: Ui.Label(text="[[\"two\"]]")
     5: Ui.Label(text="0")
+    6: Ui.Label(text="3")

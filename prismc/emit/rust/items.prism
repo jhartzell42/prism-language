@@ -424,7 +424,53 @@ fn ToPodImpl t, head:
     let shown = if t.show == ShownOwn: ShownPod body else: body
     # its own `^Debug` may hold under its `where` bounds alone, which the crossing needs
     let bound = if t.show == ShownOwn and (Len t.params) > 0: [["{head}: crate::prelude::Show"]] else: [[]]
-    Impl (BoundedKeyed t, "crate::prelude::ToPod + ::std::clone::Clone"), "crate::prelude::ToPod", (ProjHead t, head, "crate::prelude::ToPod", bound), "fn to_pod(&self) -> crate::prelude::Pod", shown
+    let generics = BoundedKeyed t, "crate::prelude::ToPod + ::std::clone::Clone"
+    let headed = ProjHead t, head, "crate::prelude::ToPod", bound
+    let children = ChildrenBody t
+    if children == "": Impl generics, "crate::prelude::ToPod", headed, "fn to_pod(&self) -> crate::prelude::Pod", shown else: ImplNesting generics, headed, shown, children
+
+# `Children` (Type System ch. 5): every value of the type itself its fields hold, pushed to
+# `out` in field order; nothing where no field can hold one.
+ChildrenBody: unbounded fn TyDef -> Text
+fn ChildrenBody t = match t.shape:
+    ShapeRecord:
+        let c = Or t.cases[0], (CaseDef(name="", prism="", fields=[[]], labels=[[]]))
+        Concat (Each c.fields, \|((f, ft))| ChildrenOf t.itself, "self.{f}", ft)
+    otherwise:
+        let walks = Each t.cases, \|c| CaseChildren t, c
+        if Fold walks, True, \|none, w| none and w == "": "" else: MatchSelfOf t, (Join (Each (Range0 (Len t.cases)), \|i| "{CasePattern t, (Or t.cases[i], (CaseDef(name="", prism="", fields=[[]], labels=[[]])))} => \{ {Or walks[i], ""} \}"), "\n")
+
+CaseChildren: unbounded fn TyDef, CaseDef -> Text
+fn CaseChildren t, c:
+    let ChildrenAt = \|i| match c.fields[i]:
+        ? ((ignore, ft)): ChildrenOf t.itself, "a{i}", ft
+        nil: ""
+    Concat (Each (Range0 (Len c.fields)), ChildrenAt)
+
+# The values of type `itself` in the part `x` of type `t`: the part itself, or what an
+# array, a map, an optional, a `~` or a tuple of it holds, however deep. A field of another
+# type is a plain value and is not looked into, though it may hold the type again. Each
+# call names its function, so a reference to a shared part is reached through `Rc`.
+ChildrenOf: unbounded fn OutTy, Text, OutTy -> Text
+fn ChildrenOf itself, x, t = if t == itself: "out.push(<Self as ::std::clone::Clone>::clone(&{x}));" else: match t:
+    OutRc i: ChildrenOf itself, x, i
+    OutArray i: ChildrenIn itself, "v", "({x}).iter()", i
+    OutMap kt, vt:
+        let keys = ChildrenOf itself, "k", kt
+        let values = ChildrenOf itself, "v", vt
+        if keys == "" and values == "": "" else: "for (k, v) in ({x}).iter() \{ {keys}{values} \}"
+    OutOpt i: ChildrenIn itself, "v", "::std::option::Option::iter(&{x})", i
+    OutRes i: ChildrenIn itself, "v", "::std::result::Result::iter(&{x})", i
+    OutTuple ts: Concat (Each (Range0 (Len ts)), \|i| ChildrenOf itself, "({x}).{i}", (Or ts[i], OutUnit))
+    # (a non-empty collection reads as its collection, through `Deref`)
+    OutNamed r, [[c]]: if r == nonEmptyRef: ChildrenOf itself, x, c else: ""
+    otherwise: ""
+
+# A loop over what a part holds, or nothing where that holds none.
+ChildrenIn: unbounded fn OutTy, Text, Text, OutTy -> Text
+fn ChildrenIn itself, v, each, t:
+    let walked = ChildrenOf itself, v, t
+    if walked == "": "" else: "for {v} in {each} \{ {walked} \}"
 
 FromPodImpl: unbounded fn TyDef, Text -> Text
 fn FromPodImpl t, head:

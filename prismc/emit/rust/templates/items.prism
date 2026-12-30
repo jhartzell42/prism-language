@@ -45,6 +45,21 @@ impl<<generics>> <<tr>> for <<ty>> {
 }
 </rust>
 
+# `Impl` for a `^Pod` type that nests itself: its plain data, and its children.
+ImplNesting: fn Text, Text, Text, Text -> Text
+fn ImplNesting generics, ty, body, children = inline_text <rust>
+impl<<generics>> crate::prelude::ToPod for <<ty>> {
+    fn to_pod(&self) -> crate::prelude::Pod {
+        <<body>>
+    }
+    fn children(&self) -> crate::prelude::Array<Self> {
+        let mut out: ::std::vec::Vec<Self> = ::std::vec::Vec::new();
+        <<children>>
+        crate::prelude::Array::from(out)
+    }
+}
+</rust>
+
 # A `match self` of one arm per case.
 MatchSelf: fn Text -> Text
 fn MatchSelf arms = inline_text <rust>

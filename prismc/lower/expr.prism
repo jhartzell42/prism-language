@@ -3483,15 +3483,15 @@ fn PreludeMethod lx, cls, m, vals, span, t:
         # `impl ^Display` is too
         "Display": VlOwned (XCall (HelperRef "display_text"), [[Ref a]]), OutText
         "Compare": VlOwned (XCall (HelperRef "compare"), [[Ref a, Ref b]]), t
-        # (`Children` of `^Pod`: the runtimes have no `children`, and q13 called one,
-        # rustc E0425, doc-file-document-hosted-on-disk's dispatch of it)
-        "Children": VlOwned (Refusal "`Children` of `^Pod`: its lowering is not written yet"), t
+        # the values of its own type nested in it (Type System ch. 5): the type's derived
+        # `ToPod::children`. A packed value keeps no children of its hidden type, and plain
+        # data whose type is erased cannot say which parts are of it: neither may pass for
+        # a value that nests nothing.
+        "Children": match t:
+            OutArray OutPod: VlOwned (Refusal "`Children` of a value whose type is not known here"), t
+            OutArray (OutNamed (RefRuntime "prism_rtl::Packed"), ignore): VlOwned (Refusal "`Children` of a packed `any ^Pod`"), t
+            otherwise: VlOwned (XCall (RefRuntime "rt::ToPod::children"), [[Ref a]]), t
         otherwise: OpValue lx, m, a, b, span, t
-
-# A method of a trait of the prelude the back end has no lowering of (`PreludeMethod`
-# refuses its call).
-IsUnloweredPreludeMethod: fn Text, Text -> Bool
-fn IsUnloweredPreludeMethod cls, m = cls == "Prelude.Pod" and m == "Children"
 
 # A binary operator.
 BinaryValue: unbounded fn Lx, Env, Text, Expr, Expr, Range -> Vl

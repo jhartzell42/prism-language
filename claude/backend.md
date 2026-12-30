@@ -491,9 +491,13 @@ it make every program an interpreter run, and every type mistake a runtime fault
   outer then holds: heard from n+1, with no catch-up (`sem-appB-merge-all-switched`).
   This is the meaning of every `@Switch`. A `rebuild`'s name as the argument is lowered
   to the event the `rebuild` forwards, with no switch: an optimization, which no program
-  may be able to tell from the switch (`SwitchLine`). A bug stands against the general
-  form: over a structural dynamic it swaps a tick late, on the update event, and misses
-  what a newborn fires in its first tick (`sem-switch-hears-the-birth-of-a-for-row`).
+  may be able to tell from the switch (`SwitchLine`). Over a structural dynamic the update
+  event comes a tick after the value, so the switch does not wait for it: a node that
+  holds a switch is registered (`Cx::holds_switch`), and a tick in which any snapshot
+  moved ends by swapping every live switch, its outer read once construction is done
+  (`Cx::settled`). A newborn's first firing is heard
+  (`sem-switch-hears-the-birth-of-a-for-row`). The cost is a read of each live switch's
+  outer in such a tick; one whose event stayed keeps its subscription.
 - **A generation's own builder over a name of its block** (gap DY): the generation hears
   every block name its `!Updated` nodes or its own builders read (`RowHears`), through
   the block's `{gen}_wrote_{m}_port` (`sem-ch07-generation-rebuild`). A write behind a

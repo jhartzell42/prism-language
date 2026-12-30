@@ -2124,7 +2124,8 @@ fn SwitchLine wx, menv, args = match args[0]:
 
 # `@Switch $!x` over any other dynamic of events (round 47 SW; the Compiler seed, `@Switch`:
 # the switch listens to the inner the dynamic holds after each tick, from n+1, with no
-# catch-up). The outer is a live `Dynamic<Event<a>>`, made once the node is (`{name}_outer`,
+# catch-up), and the one lowering that gives every `@Switch` its meaning, `SwitchLine`'s
+# shortcut included. The outer is a live `Dynamic<Event<a>>`, made once the node is (`{name}_outer`,
 # a name's live dynamic from `WholeArgs`, or a lifted expression, `@Switch (!MergeAll
 # $evs)`, evaluated whole); the inner's firings reach the graph through a port node,
 # `{name}`, as an event value's do (`EventObjectRef`), heard by a runtime `Listen`. The
@@ -2132,11 +2133,13 @@ fn SwitchLine wx, menv, args = match args[0]:
 # `Cx::swap_later`), and `swap`, after the tick's propagation, listens to the inner the
 # outer then holds and lets go of the old one.
 #
-# This is the meaning of every `@Switch`, `SwitchLine`'s shortcut included. A bug stands
-# against it: a structural dynamic (a `for`'s or a `rebuild`'s result, a host's tree)
-# holds its new value after n but fires its update event at n+1 (ruling ST), and swapping
-# on the update event listens from n+2, so what a newborn fires in its first tick, n+1, is
-# missed. The tests are named at `SwitchLine`.
+# The update event is not enough. A structural dynamic (a `for`'s or a `rebuild`'s result, a
+# host's tree) holds its new value after n but fires its update event at n+1 (ruling ST),
+# so a switch that waited for it would miss what a newborn fires in its first tick. The
+# node is therefore registered (`Cx::holds_switch`): in a tick in which any structure
+# moved, every live switch is swapped once all of the tick's snapshots are taken, and
+# `swap` reads the outer as it stands then (`Cx::settled`). The tests are named at
+# `SwitchLine`.
 HeldSwitch: unbounded fn Wx, Env, Expr -> ((Wx, Wres))
 fn HeldSwitch wx, menv, x:
     let lx = wx.lx
@@ -2155,11 +2158,12 @@ fn HeldSwitch wx, menv, x:
     let listened = DoExpr (XMethod (XField (XVar "node"), listen), "listen_above", [[(XRef (XMethod outerNow, "sample", [[XCx]])), (XRef (XVar "node")), (XPath (RefChild (SiteRef lx, wx.node), name)), (XPath (RefChild (SiteRef lx, wx.node), "{name}_above"))]])
     let followed = DoExpr (XMethod (XField (XVar "node"), ofollow), "follow", [[(XRef (XField outerNow, "updates")), (XRef (XVar "node")), (XPath (RefChild (SiteRef lx, wx.node), "{name}_outer_moved"))]])
     let moved = MethDef(name="{name}_outer_moved", recv=RecvRc, params=[[]], cx=CxMut, ret=OutUnit, body=[[DoExpr (XMethod (XCx), "swap_later", [[(XClone XSelf)]])]], tail=(XUnit), doc="The switch's outer fired: after the tick's propagation the switch takes the inner it then holds.")
+    let held = DoExpr (XMethod XCx, "holds_switch", [[(XRef (XCast (XClone (XVar "node")), (OutObj (OutNamed (RefRuntime "rt::Node"), [[]]))))]])
     let w3 = update w2:
         &_.taken <= Append &_.taken, [[outer, listen, ofollow, "{outer}_made", "{name}_outer_moved"]]
         &_.fields <= Append &_.fields, [[((outer, (OutHold (OutOpt outerTy)), "`@Switch`'s outer, made at the build")), ((listen, (OutNamed (RefRuntime "prism_rtl::Listen"), [[t]]), "the subscription to the switch's current inner")), ((ofollow, (OutNamed (RefRuntime "prism_rtl::Follow"), [[]]), "the subscription to the outer's update event"))]]
         &_.moves <= Append &_.moves, [[((outer, (XCall (RefRuntime "rt::Hold::new"), [[XNone, XCx]]))), ((listen, (XCall (RefRuntime "std::Default::default"), [[]]))), ((ofollow, (XCall (RefRuntime "prism_rtl::Follow::new"), [[]])))]]
-        &_.build <= Append &_.build, [[setOuter, listened, followed]]
+        &_.build <= Append &_.build, [[setOuter, listened, followed, held]]
         &_.getters <= Append &_.getters, [[made, moved]]
         &_.switches <= Push &_.switches, name
     ((w3, (WrEv (EvRefOf w3, id))))
@@ -2168,4 +2172,4 @@ fn HeldSwitch wx, menv, x:
 SwapBody: fn Wx -> [Do]
 fn SwapBody wx = Each wx.switches, \|name|
     let outerNow = XMethod (XMethod (XField XSelf, "{name}_outer"), "get", [[XCx]]), "expect", [[(XStr "`@Switch`'s outer is made at the build")]]
-    DoExpr (XMethod (XField XSelf, "{name}_listen"), "listen_above", [[(XRef (XMethod outerNow, "sample", [[XCx]])), (XRef (XClone XSelf)), (XPath (RefChild (SiteRef wx.lx, wx.node), name)), (XPath (RefChild (SiteRef wx.lx, wx.node), "{name}_above"))]])
+    DoExpr (XMethod (XField XSelf, "{name}_listen"), "listen_above", [[(XRef (XMethod XCx, "settled", [[(XClosure False, [[PaBind "cx"]], (XMethod outerNow, "sample", [[XCx]]))]])), (XRef (XClone XSelf)), (XPath (RefChild (SiteRef wx.lx, wx.node), name)), (XPath (RefChild (SiteRef wx.lx, wx.node), "{name}_above"))]])

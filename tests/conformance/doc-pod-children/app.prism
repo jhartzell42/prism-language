@@ -24,6 +24,12 @@ type Rose a = choice:
     Rose a, [((Nat, Rose a))]
 derive ^Eq, ^Debug, ^Pod
 
+# Nested through a non-empty array.
+type Bunch = choice:
+    Berry
+    Cluster [Bunch]+
+derive ^Eq, ^Debug, ^Pod
+
 type Shelf = record:
     books: [Book]
 derive ^Eq, ^Debug, ^Pod
@@ -57,3 +63,4 @@ fn NamesOf folders = Each folders, \|folder| folder.name
     let first = Book(title="one", ?sequel=(? second), kept=Shelf(books=[[second, second]]))
     Ui.Label($text=$"{Debug (Each (Children first), \|book| book.title)}")           # 4
     Ui.Label($text=$"{Len (Children (Size tree))}")                                    # 5
+    Ui.Label($text=$"{Len (Children (Cluster [[Berry, Berry, Berry]]+))}")   # 6

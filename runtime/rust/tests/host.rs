@@ -27,7 +27,7 @@ impl Generation {
     fn build(path: Path, cx: &mut Cx) -> Result<Rc<Generation>, Fault> {
         let rows: Rows<Pod, Output> = Rc::new(std::cell::RefCell::new(Map::new()));
         let supplier: Supplier<Pod, Output> = Rc::new(|_: &Path, _: &Element<Pod>| plain_blueprint(Output));
-        let host = Host::new(path.at(0), rows.clone(), supplier, None, Generation::deliver);
+        let host = Host::new(path.at(0), rows.clone(), supplier, None, Generation::deliver, |_, _| ());
         // The child's one place asks its first value at its build: the host builds its row.
         let place = Entry::new("the child's place 0");
         host.first_value(&Path::root().at(0), &Pod::int(1), &place, cx)?;

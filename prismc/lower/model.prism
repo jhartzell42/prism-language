@@ -379,6 +379,9 @@ type TyDef = record:
     # binds them (`Tallied o`, whose `^Document` impl answers by `o`'s trait): a choice
     # holds them in a hidden case no value takes, `__Phantom(PhantomData<..>, Never)`.
     phantoms: [Text]
+    # The type itself at its own parameters: what a field holds where the type nests itself
+    # (`Children` of `^Pod`, `ChildrenBody`).
+    itself: OutTy
 derive ^Eq, ^Debug
 
 type TyShape = choice:

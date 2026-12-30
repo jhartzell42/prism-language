@@ -391,6 +391,15 @@ impl Error {
 /// A value as plain data. Derived per type by the templates.
 pub trait ToPod {
     fn to_pod(&self) -> Pod;
+    /// `Children` (Type System ch. 5): the values of its own type nested in this one, in
+    /// field order. A derived type that nests itself writes its own; every other value
+    /// nests none.
+    fn children(&self) -> Array<Self>
+    where
+        Self: Sized + Clone,
+    {
+        Array::from(Vec::new())
+    }
 }
 
 /// A value from plain data: an answer, a push, a first value, a root argument. Only a

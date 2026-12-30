@@ -180,7 +180,7 @@ fn regexes_and_matches_print_as_the_books_say() {
     let shown = show(&m);
     assert!(shown.starts_with("Match(text=\"b\", front=Cursor(at=1), back=Cursor(at=2), groups=[["), "{shown}");
     assert!(shown.contains("Group(text=\"b\", front=Cursor(at=1), back=Cursor(at=2))"), "{shown}");
-    assert!(shown.ends_with(", nil]], named={})"), "{shown}");
+    assert!(shown.ends_with(", nil]], named={{}})"), "{shown}");
 }
 
 #[test]

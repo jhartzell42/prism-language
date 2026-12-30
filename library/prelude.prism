@@ -124,7 +124,7 @@ trait ^Num a where a: ^Eq:
 
 # Derive only (Type System ch. 2, `^Pod`; Q-PD2).
 trait ^Pod t:
-    Children: fn t -> [[t]]
+    Children: fn t -> [t]
 
 # ---------------------------------------------------------------------------------------
 # Arrays (Appendix B, Arrays)

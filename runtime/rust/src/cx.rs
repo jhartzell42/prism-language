@@ -109,6 +109,8 @@ struct Gathered {
     requests: Vec<Request>,
     results: Vec<Outcome>,
     listens: Vec<(Pod, Weak<dyn Node>)>,
+    /// The nodes built this tick that hold a switch ([`Cx::holds_switch`]).
+    switches: Vec<Weak<dyn Node>>,
     zombies: Vec<Weak<dyn Node>>,
     cleanups: Vec<Rc<dyn Node>>,
     /// What this tick leaves for the start of the next, which is owed: the answers a host's
@@ -146,6 +148,8 @@ pub struct Cx<'w> {
     g: Gathered,
     /// A fault a cell raises through a shared reference (a hold written twice).
     late: std::cell::RefCell<Option<Fault>>,
+    /// Whether some structure moved this tick ([`Cx::structure_moved`]).
+    structure: Cell<bool>,
 }
 
 /// A read context of no node and no tick (gap LE): a plain function's body has no read
@@ -154,7 +158,7 @@ pub struct Cx<'w> {
 /// answers a first-value query here.
 pub fn detached<T>(f: impl FnOnce(&Cx) -> T) -> T {
     let ready = crate::world::ReadyMap::default();
-    let cx = Cx { tick: 0, read_at: Cell::new(1), phase: Cell::new(Phase::Constructing), height: None, ready: &ready, pushes: Vec::new(), g: Gathered::default(), late: Default::default() };
+    let cx = Cx { tick: 0, read_at: Cell::new(1), phase: Cell::new(Phase::Constructing), height: None, ready: &ready, pushes: Vec::new(), g: Gathered::default(), late: Default::default(), structure: Cell::new(false) };
     f(&cx)
 }
 
@@ -197,6 +201,19 @@ impl Cx<'_> {
         v
     }
 
+    /// A read of what stands once construction is done, made at the end of the tick: `f` runs
+    /// with the read point one tick further on, where a structural dynamic
+    /// ([`crate::cells::Snapshot::get`]) answers the snapshot of this tick and every hold
+    /// its value after it. An `@Switch` reads its outer so: the event it listens to from
+    /// the next tick on is the one the dynamic holds after this one (Language ch. 5), a
+    /// newborn row's among them, though the dynamic's update event fires a tick later.
+    pub fn settled<T>(&self, f: impl FnOnce(&Cx) -> T) -> T {
+        let saved = self.read_at.replace(self.tick + 2);
+        let v = f(self);
+        self.read_at.set(saved);
+        v
+    }
+
     /// The height whose wakes run now; none outside the heights' run.
     pub fn running_height(&self) -> Option<u32> {
         self.height
@@ -217,6 +234,19 @@ impl Cx<'_> {
     /// A switch or flatten whose outer was marked.
     pub fn swap_later(&mut self, node: Rc<dyn Node>) {
         self.g.swaps.add(node)
+    }
+    /// A node that holds an `@Switch` over a dynamic: at the end of every tick in which some
+    /// structure moved ([`Cx::structure_moved`]) it is swapped again, while it lives. The
+    /// switch's outer may be computed from any structural dynamic, its own node's, a
+    /// parent's or a host's, and none of them says so before its update event, a tick
+    /// late; so every switch is asked, and one whose event stayed keeps its subscription
+    /// ([`crate::cells::Listen::listen_above`]).
+    pub fn holds_switch(&mut self, node: &Rc<dyn Node>) {
+        self.g.switches.push(Rc::downgrade(node))
+    }
+    /// A structural dynamic's snapshot moved this tick.
+    pub fn structure_moved(&self) {
+        self.structure.set(true)
     }
     /// A widget detached this tick: it runs to the end of the tick, then leaves.
     pub fn leave_later(&mut self, node: Rc<dyn Node>) {
@@ -308,6 +338,8 @@ pub struct Runtime {
     armed: Vec<Rc<dyn Node>>,
     later: Vec<Later>,
     listeners: BTreeMap<Pod, Vec<Weak<dyn Node>>>,
+    /// The live nodes that hold a switch ([`Cx::holds_switch`]).
+    switches: Vec<Weak<dyn Node>>,
     cleanups: Vec<Rc<dyn Node>>,
     document: Document,
     collector: Collector,
@@ -320,7 +352,7 @@ impl Runtime {
 
     /// Tick 0: a build reads values only, all of them after the tick.
     pub fn build<'w>(&mut self, ready: &'w dyn ReadyState) -> Cx<'w> {
-        Cx { tick: 0, read_at: Cell::new(1), phase: Cell::new(Phase::Constructing), height: None, ready, pushes: Vec::new(), g: Gathered::default(), late: Default::default() }
+        Cx { tick: 0, read_at: Cell::new(1), phase: Cell::new(Phase::Constructing), height: None, ready, pushes: Vec::new(), g: Gathered::default(), late: Default::default(), structure: Cell::new(false) }
     }
 
     /// One tick as a World calls it: open, fire, deliver, close.
@@ -328,7 +360,7 @@ impl Runtime {
         probe::enter(Mark::Propagate);
         self.cleanups.drain(..).for_each(Node::clean_up);
         let n = self.tick + 1;
-        let mut cx = Cx { tick: n, read_at: Cell::new(n), phase: Cell::new(Phase::Propagating), height: None, ready, pushes: input.pushes.clone(), g: Gathered::default(), late: Default::default() };
+        let mut cx = Cx { tick: n, read_at: Cell::new(n), phase: Cell::new(Phase::Propagating), height: None, ready, pushes: input.pushes.clone(), g: Gathered::default(), late: Default::default(), structure: Cell::new(false) };
         for node in std::mem::take(&mut self.started) {
             node.started(&mut cx)?;
         }
@@ -377,6 +409,18 @@ impl Runtime {
             let g = &cx.g;
             if [&g.builds, &g.swaps, &g.leaves, &g.patches].iter().all(|l| l.walked >= l.nodes.len()) {
                 break;
+            }
+        }
+
+        // Every snapshot of the tick is taken: the switches take the events they now hold.
+        self.switches.append(&mut cx.g.switches);
+        if cx.structure.get() {
+            self.switches.retain(|n| n.strong_count() > 0);
+            let left: std::collections::HashSet<*const ()> = cx.g.leaves.nodes.iter().map(|n| Rc::as_ptr(n) as *const ()).collect();
+            for node in self.switches.iter().filter_map(Weak::upgrade) {
+                if !left.contains(&(Rc::as_ptr(&node) as *const ())) {
+                    node.swap(&mut cx)?;
+                }
             }
         }
 

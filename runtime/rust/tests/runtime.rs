@@ -303,7 +303,7 @@ fn spellings_round_trip() {
         "Name()",
     ] {
         let v = read::value(s).unwrap_or_else(|e| panic!("{s}: {e}"));
-        assert_eq!(v.to_string(), s);
+        assert_eq!(show(&v), s);
     }
     for s in ["0", "1/#0/1/#0/2", "2/[\"a\"]/0", "3/[1/#0/0]/0"] {
         assert_eq!(read::path(s).unwrap().to_string(), s);
@@ -317,11 +317,11 @@ fn typed_values_print_and_cross_as_pods() {
     assert_eq!(Map::<Text, Array<Option<Int>>>::from_pod(&m.to_pod()).unwrap(), m);
     let failed: Result<Text, Error> = Err(Error::new("Fs.NotFound", "gone"));
     assert_eq!(show(&failed), "Error(kind=Fs.NotFound, message=\"gone\")");
-    assert_eq!(failed.to_pod().to_string(), show(&failed));
+    assert_eq!(show(&failed.to_pod()), show(&failed));
     assert_eq!(Result::<Text, Error>::from_pod(&read::value("Error(kind=Fs.NotFound, message=\"gone\")").unwrap()).unwrap(), failed);
     assert_eq!(show(&(Nat::from(3u32), prism_rtl::Float(2.5))), "((3, 2.5))");
     let shown = Pod::Shown("e2".into(), Box::new(Pod::record("Spot", vec![("down", Pod::int(6))])));
-    assert_eq!(Path::root().at(0).child(Segment::Key(shown.clone())).at(0).to_string(), "0/[e2]/0");
+    assert_eq!(Path::root().at(0).child(Segment::Key(shown.clone())).at(0).to_string(), "0.[e2].0");
     assert!(read::pattern("Spot(down=6)").unwrap().matches(&shown));
     assert!(u8::from_pod(&Pod::int(256)).is_err());
 }
