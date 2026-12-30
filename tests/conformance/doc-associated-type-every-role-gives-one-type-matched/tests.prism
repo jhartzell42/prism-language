@@ -1,0 +1,6 @@
+# The tests of doc-associated-type-every-role-gives-one-type-matched.
+emit Ui.*
+use App.*
+
+test stepped_at_each_role, @page:
+    build

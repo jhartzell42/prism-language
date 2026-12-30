@@ -470,3 +470,18 @@ are kept here, with his words, until they are woven into the Bible. Nothing is r
   `Documents.NotAValue`, and `@InFile` surfaces it and leaves the file as it is. Refused:
   starting from the initial state, whose next change overwrites the damaged file. Jimmy, 30
   December: "Yes to both".
+  Applied by Claude to the World's file as well (`@OnDisk`): a file that is there and cannot
+  be read (`Fs.Denied`, `Fs.NotText`) is a fault and not an empty file; only `Fs.NotFound`
+  reads as no bytes. The fault goes to `Prelude.Unwrap` (Language ch. 9).
+- **NP, the shortcut.** `@Switch` of a `rebuild`'s name behaves as every other switch: a new
+  generation is heard from its second tick. The Bible's `@births` (Language ch. 5) is
+  wrong. Jimmy, 30 December: "Yes, that's right", and of correcting the Bible, "Go ahead and
+  fix this and the other switch stuff."
+- **RS** `@HostRole` takes an event naming the seats the program removes, beside the map of
+  seats: what a removed seat asks in the tick it is removed is dropped, as Domains and
+  Documents ch. 5 has it. The host places a `Seat.Removed` element at every seat, so each
+  implementation hears a removal as it hears a request. Jimmy, 30 December: "Sure".
+- **FA** A host's dynamic answer has its first value in the tick its place is built (Language
+  ch. 6 says so already). Jimmy, 30 December: "Yes".
+- **SP** A supplier is asked by a place's path in the merged tree, as built. Jimmy, 30
+  December: "Whatever's easiest to implement".

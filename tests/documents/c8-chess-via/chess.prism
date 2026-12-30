@@ -61,8 +61,8 @@ impl ^Document ChessGame:
     # Each role hosted once, by `@HostRole`: what its host answers reaches the places a tick
     # later (ruling HO, Language ch. 6, "Tick by tick").
     fn @HostSeats seats, Supply:
-        (($players, !playersLeft, $playing)) <- @HostRole Fixed<<Player>>, seats.$player, Supply
-        (($spectators, !spectatorsLeft, $watching)) <- @HostRole Fixed<<Spectator>>, seats.$spectator, Supply
+        (($players, !playersLeft, $playing)) <- @HostRole Fixed<<Player>>, seats.$player, never, Supply
+        (($spectators, !spectatorsLeft, $watching)) <- @HostRole Fixed<<Spectator>>, seats.$spectator, never, Supply
         @ ((ChessResults($player=$players, !playersLeft=!playersLeft, $spectator=$spectators, !spectatorsLeft=!spectatorsLeft), $Merge [[$playing, $watching]]))
 
 # ---- the game's five functions (Part V ch. 9), and the state rung derived from them

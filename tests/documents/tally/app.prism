@@ -112,6 +112,7 @@ fn @Watcher name:
 
 # ---- the table: two tellers from the start, and buttons that seat and remove the others.
 # It holds one live map of blueprints per role; a seat the table removes leaves its map,
+# and the table says so to the document, which drops what the seat asks in that tick;
 # and so does a seat whose participant leaves, which the hosted document's results tell it
 # (ruling SL).
 
@@ -157,13 +158,15 @@ fn @Table results:
     !kayJoins <- Ui.Button($label=$"kay joins")                            # 8
     !rolesJoin <- Ui.Button($label=$"dee and kay join, eager at 4")        # 9
     !eveRemoved <- Ui.Button($label=$"eve is removed")                     # 10
-    let !tellerChange = (Seating {{"bob": $ (@Teller "bob", (Eager 2))}}) on !bobEager <| (Seating {{"dee": $ (@Teller "dee", (Eager 3)), "eve": $ (@Teller "eve", (Eager 3))}}) on !pairJoins <| (Seating {{"dee": $ (@Teller "dee", (Eager 2)), "eve": $ (@Teller "eve", (Eager 2)), "gus": $ (@Teller "gus", (Eager 2))}}) on !threeJoin <| (Seating {{"fay": $ (@Teller "fay", (Eager 1))}}) on !fayJoins <| (Seating {{"dee": $ (@Teller "dee", (Eager 4))}}) on !rolesJoin <| (Removing [["ada"]]) on !adaRemoved <| (Removing [["fay"]]) on !fayRemoved <| (Removing [["eve"]]) on !eveRemoved
+    let !tellersRemoved = [["ada"]] on !adaRemoved <| [["fay"]] on !fayRemoved <| [["eve"]] on !eveRemoved
+    let !viewersRemoved = [["cy"]] on !cyRemoved
+    let !tellerChange = (Seating {{"bob": $ (@Teller "bob", (Eager 2))}}) on !bobEager <| (Seating {{"dee": $ (@Teller "dee", (Eager 3)), "eve": $ (@Teller "eve", (Eager 3))}}) on !pairJoins <| (Seating {{"dee": $ (@Teller "dee", (Eager 2)), "eve": $ (@Teller "eve", (Eager 2)), "gus": $ (@Teller "gus", (Eager 2))}}) on !threeJoin <| (Seating {{"fay": $ (@Teller "fay", (Eager 1))}}) on !fayJoins <| (Seating {{"dee": $ (@Teller "dee", (Eager 4))}}) on !rolesJoin <| (Removing !tellersRemoved)
     let !keeperChange = (Seating {{"kay": $ (@Keeper "kay", Person)}}) on !kayJoins <| (Seating {{"kay": $ (@Keeper "kay", (Eager 4))}}) on !rolesJoin
-    let !viewerChange = (Seating {{"cy": $ (@Watcher "cy")}}) on !cyJoins <| (Removing [["cy"]]) on !cyRemoved
+    let !viewerChange = (Seating {{"cy": $ (@Watcher "cy")}}) on !cyJoins <| (Removing !viewersRemoved)
     $tellers <- {{"ada": $ (@Teller "ada", Person), "bob": $ (@Teller "bob", Person)}} then Changed $tellers, (!tellerChange <| (Removing results.!tellersLeft))
     $keepers <- {{}} then Changed $keepers, (!keeperChange <| (Removing results.!keepersLeft))
     $viewers <- {{}} then Changed $viewers, (!viewerChange <| (Removing results.!viewersLeft))
-    @ TallySeats($teller=$tellers, $keeper=$keepers, $viewer=$viewers)
+    @ TallySeats($teller=$tellers, !tellersRemoved=!tellersRemoved, $keeper=$keepers, !keepersRemoved=never, $viewer=$viewers, !viewersRemoved=!viewersRemoved)
 
 # One tally in memory, seated by the table, its requests in the default order.
 @table: @unit

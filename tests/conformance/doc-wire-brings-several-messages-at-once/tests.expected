@@ -1,0 +1,109 @@
+# From prismc's run, checked by hand: every add is counted, one a tick, the first a tick after the wire delivers it.
+test two_first_requests_in_one_tick
+
+tick 0
+  added:
+    0: Ui.Button(label="deliver")
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/1]/0]/0: Ui.Button(label="bob adds")
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 0")
+
+compute until idle: 1 tick, 1 to 1
+
+tick 2
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+tick 3
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+compute until idle: 0 ticks
+
+tick 4
+  in:
+    0: click
+
+compute until idle: 8 ticks, 5 to 12
+
+tick 8
+  changed:
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 1")
+
+tick 9
+  changed:
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 2")
+
+tick 11
+  changed:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 2")
+
+test two_later_requests_in_one_tick
+
+tick 0
+  added:
+    0: Ui.Button(label="deliver")
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/1]/0]/0: Ui.Button(label="bob adds")
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 0")
+
+compute until idle: 1 tick, 1 to 1
+
+tick 2
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+tick 3
+  in:
+    0: click
+
+compute until idle: 8 ticks, 4 to 11
+
+tick 7
+  changed:
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 1")
+
+tick 10
+  changed:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 1")
+
+tick 12
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+tick 13
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+tick 14
+  in:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+tick 15
+  in:
+    0: click
+
+compute until idle: 8 ticks, 16 to 23
+
+tick 18
+  changed:
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 2")
+
+tick 19
+  changed:
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 3")
+
+tick 20
+  changed:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 2")
+    1/0.[1/0/0/0/0/0.[0.["bob"].0.#0.0/3]/0]/0: Ui.Label(text="bob sees 4")
+
+tick 21
+  changed:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 3")
+
+tick 22
+  changed:
+    1/0.[0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 4")

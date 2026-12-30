@@ -4,7 +4,7 @@
 # implementation, and that one argument's `emit` says what the program must be able to
 # do (Part IV ch. 6). The library writes every implementation; chess writes none.
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit rest | Seat.* | Fs.* | Net.*
+emit rest | Seat.* | Fs.* | Net.* | Prelude.*
 use Documents.*
 use Rules.*
 use Game.*
@@ -28,7 +28,7 @@ fn @InMemoryGame seats:
 # implementation, and the program's row admits all three (a disk and a wire it may not
 # use). A saved game is hosted at a file's editor seat by `@Filed`, and the file is
 # seated on the World's disk by the library's `@OnDisk`, which emits `Fs.*`.
-@Kept: fn Keeping, ChessSeats rest -> @unit emit Fs.* | Net.* | rest
+@Kept: fn Keeping, ChessSeats rest -> @unit emit Fs.* | Net.* | Prelude.* | rest
 fn @Kept InMemory, seats:
     ignore <- @HostDocument (@InMemory<<ChessGame>> fresh), seats
 fn @Kept (InFile path), seats:
@@ -37,9 +37,9 @@ fn @Kept (Over address), seats:
     ignore <- @HostDocument (@Over<<ChessGame>> address), seats
 
 # The game hosted in a file: this domain sits at the file's editor seat, which is what
-# `@InFile` emits, `Seat.* File Editor`. Its file is whatever seats it: `@OnDisk` on the
+# `@InFile` emits, `Seat.* File Editor`, and `Prelude.*` to give up when the file holds no game. Its file is whatever seats it: `@OnDisk` on the
 # World's disk, or a test's own file.
-@Filed: fn ChessSeats rest -> @unit emit Seat.* File Editor | rest
+@Filed: fn ChessSeats rest -> @unit emit Seat.* File Editor | Prelude.* | rest
 fn @Filed seats:
     ignore <- @HostDocument (@InFile<<ChessGame>> fresh), seats
 

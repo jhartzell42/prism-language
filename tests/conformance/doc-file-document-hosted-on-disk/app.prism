@@ -13,7 +13,7 @@
 # module q11 writes with other rustc refusals (the tests beside this one isolate them):
 # the cycle is a prismc refusal and comes first.
 # Written by Claude (round after q11), 16 November 2026; subject to change.
-emit Ui.* | Fs.*
+emit Ui.* | Fs.* | Prelude.*
 test mod Tests
 use Documents.*
 
@@ -35,7 +35,7 @@ type Keeping = choice:
     InFile Text
 derive ^Eq, ^Debug
 
-@Kept: fn Keeping, Text -> @unit emit Ui.* | Fs.*
+@Kept: fn Keeping, Text -> @unit emit Ui.* | Fs.* | Prelude.*
 fn @Kept Nowhere, seats:
     Ui.Label($text=$"{seats} keeps nothing")                               # 0
 fn @Kept (InFile path), seats:

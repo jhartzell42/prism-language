@@ -6,7 +6,7 @@
 # the implementation as their one argument. The other seatings the tests run (text
 # interfaces, scripts, a board against a terminal) are in `tables.prism`.
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit Pane.* | Gui.* | Console.* | Fs.* | Net.* | Process.*
+emit Pane.* | Gui.* | Console.* | Fs.* | Net.* | Prelude.* | Process.*
 mod Rules
 mod Game
 mod Notation
@@ -36,7 +36,7 @@ use Window.*
 use Window.Panes.*
 use Window.Widgets.*
 
-@main: @unit emit Pane.* | Gui.* | Console.* | Fs.* | Net.* | Process.*
+@main: @unit emit Pane.* | Gui.* | Console.* | Fs.* | Net.* | Prelude.* | Process.*
 @main:
     args <- Process.Args                                                       # 0
     match ?ModeOf args:                                                        # 1
@@ -45,7 +45,7 @@ use Window.Widgets.*
 
 # What a mode runs: the window's boards or the terminals, the game kept as the mode
 # says; or a server, which seats nobody of its own.
-@RunMode: fn Mode -> @unit emit Pane.* | Gui.* | Console.* | Fs.* | Net.*
+@RunMode: fn Mode -> @unit emit Pane.* | Gui.* | Console.* | Fs.* | Net.* | Prelude.*
 fn @RunMode (Running Boards, keeping, seated) = @Window ($ "Chess"), (Extent 1400.0, 760.0), @widget:
     @Boards keeping, seated
 fn @RunMode (Running Terminals, keeping, seated) = @Terminals keeping, seated

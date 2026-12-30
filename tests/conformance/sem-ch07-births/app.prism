@@ -1,4 +1,6 @@
-# Semantics ch. 7, "a switch over a newborn hears the newborn's birth, one tick late".
+# A switch over a `rebuild` misses what a new generation fires in its first tick: it hears
+# the event its dynamic held before the tick, and the dynamic updates in that tick.
+# No switch is prompt (ruling NP, Jimmy, 30 December 2026).
 emit Ui.*
 test mod Tests
 

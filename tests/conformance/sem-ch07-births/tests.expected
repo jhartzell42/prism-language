@@ -1,5 +1,5 @@
-# The book prints none for this program; checked by hand against the book's rules.
-test a_switch_hears_the_birth
+# Derived by hand under ruling NP: the switch starts on the event its dynamic starts with, generation 0's, so that one's `@started` is heard at 1. Generation 1 is built at the end of 2; the dynamic updates to it at 3, where a sample still gives generation 0's event, so the switch hears generation 1 from 4 and misses its `@started`, fired at 3.
+test a_switch_hears_no_later_birth
 
 tick 0
   added:
@@ -15,5 +15,3 @@ tick 2
     0: click
 
 tick 3
-  changed:
-    2: Ui.Label(text="heard=2")

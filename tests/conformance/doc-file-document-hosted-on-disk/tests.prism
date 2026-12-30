@@ -1,5 +1,5 @@
 # The tests of doc-file-document-hosted-on-disk.
-emit Ui.* | Fs.*
+emit Ui.* | Fs.* | Prelude.*
 use App.*
 use Fs.*
 

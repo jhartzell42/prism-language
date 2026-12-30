@@ -1,7 +1,7 @@
 emit Ui.*
 use App.*
 
-test a_switch_hears_the_birth, @birth:
+test a_switch_hears_no_later_birth, @birth:
     build
         => expect Ui.Label(text="heard=0")
     tick
@@ -9,4 +9,4 @@ test a_switch_hears_the_birth, @birth:
     click Ui.Button(label="New")
         => expect Ui.Label(text="heard=1")
     tick
-        => expect Ui.Label(text="heard=2")
+        => expect Ui.Label(text="heard=1")

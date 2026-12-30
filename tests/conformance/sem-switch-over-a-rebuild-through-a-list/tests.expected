@@ -1,19 +1,38 @@
-# Derived by hand from Language ch. 5's `@births`, whose switch hears each generation's `@started` in the tick after it is built: the second `rebuild` has the same source and hands its `@started` back in a list, so both counts move together.
-test the_same_births_are_heard
+# Derived by hand under rulings ST and NP: both switches start on generation 0's event, heard at 1 (its start). Generation 1, built at the end of 2, starts at 3, unheard by both; the press at 4 is heard. Generation 2, built at the end of 5, is not heard at 6, its first tick, where the press falls; the press at 7 is.
+test the_same_events_are_heard
 
 tick 0
   added:
     0: Ui.Button(label="Again")
-    3: Ui.Label(text="named=0 other=0")
+    1: Ui.Button(label="Press")
+    4: Ui.Label(text="named=0 other=0")
 
 tick 1
   changed:
-    3: Ui.Label(text="named=1 other=1")
+    4: Ui.Label(text="named=1 other=1")
 
 tick 2
   in:
     0: click
 
 tick 3
+
+tick 4
+  in:
+    1: click
   changed:
-    3: Ui.Label(text="named=2 other=2")
+    4: Ui.Label(text="named=2 other=2")
+
+tick 5
+  in:
+    0: click
+
+tick 6
+  in:
+    1: click
+
+tick 7
+  in:
+    1: click
+  changed:
+    4: Ui.Label(text="named=3 other=3")

@@ -1,0 +1,118 @@
+# From prismc's run, checked by hand: the fault goes to `Prelude.Unwrap` in the tick the file is read and `Fs.File` is never asked where the file holds something else; the counts are the file's, or start at none where there is no file or an empty one.
+test a_file_that_is_no_value
+
+tick 0
+  added:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Prelude.Unwrap
+    0/1/0: Fs.Contents(path="count.pod")
+    0/1/2: Fs.File(path="count.pod")
+    0/1/4/0: Prelude.Unwrap
+    0/1/5/0: Prelude.Unwrap
+
+tick 1
+  requested:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Error(kind=Documents.NotAValue, message="expected a value, found None")
+
+tick 2
+  in:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+compute until idle: 0 ticks
+
+test an_empty_file
+
+tick 0
+  added:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Prelude.Unwrap
+    0/1/0: Fs.Contents(path="count.pod")
+    0/1/2: Fs.File(path="count.pod")
+    0/1/4/0: Prelude.Unwrap
+    0/1/5/0: Prelude.Unwrap
+
+compute until idle: 3 ticks, 1 to 3
+
+tick 2
+  changed:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 0")
+
+tick 4
+  in:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+  requested:
+    0/1/2: Write "Count(total=1)"
+
+compute until idle: 2 ticks, 5 to 6
+
+tick 5
+  changed:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 1")
+
+test a_request_as_the_file_is_read
+
+tick 0
+  added:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Prelude.Unwrap
+    0/1/0: Fs.Contents(path="count.pod")
+    0/1/2: Fs.File(path="count.pod")
+    0/1/4/0: Prelude.Unwrap
+    0/1/5/0: Prelude.Unwrap
+
+tick 1
+  in:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: click
+
+compute until idle: 3 ticks, 2 to 4
+
+tick 2
+  changed:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 4")
+  requested:
+    0/1/2: Write "Count(total=5)"
+
+tick 3
+  changed:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 5")
+
+test no_file
+
+tick 0
+  added:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Prelude.Unwrap
+    0/1/0: Fs.Contents(path="count.pod")
+    0/1/2: Fs.File(path="count.pod")
+    0/1/4/0: Prelude.Unwrap
+    0/1/5/0: Prelude.Unwrap
+
+compute until idle: 3 ticks, 1 to 3
+
+tick 2
+  changed:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees 0")
+
+test a_file_that_is_not_text
+
+tick 0
+  added:
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/1]/0]/0: Ui.Button(label="ada adds")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/0/0/0/0.[0.["ada"].0.#0.0/3]/0]/0: Ui.Label(text="ada sees nothing")
+    0/0/0/0/0.[0.[unit].0.#0.0/0/1/4/0]/0: Prelude.Unwrap
+    0/1/0: Fs.Contents(path="count.pod")
+    0/1/2: Fs.File(path="count.pod")
+    0/1/4/0: Prelude.Unwrap
+    0/1/5/0: Prelude.Unwrap
+
+tick 1
+  requested:
+    0/1/4/0: Error(kind=Fs.NotText, message="not UTF-8")
+
+tick 2
+
+compute until idle: 0 ticks

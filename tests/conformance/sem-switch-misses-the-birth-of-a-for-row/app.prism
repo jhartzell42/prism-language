@@ -1,8 +1,7 @@
-# `@Switch` hears a birth whatever built the newborn (Language ch. 5, "A switch hears the
-# birth, one tick on"): at tick n it hears the event its dynamic held after n-1. A `for`'s
-# gathered result is structural, as a `rebuild`'s is (ruling ST), so a row built at the end
-# of n is in its value after n, and the row's `@started`, at n+1, is heard. The `rebuild`
-# half is sem-ch07-births.
+# `@Switch` over a `for`'s gathered events misses what a new row fires in its first tick:
+# the row is built at the end of n, the `for`'s result updates at n+1 (ruling ST), and in
+# n+1 the switch hears the event the result held before (ruling NP, Jimmy, 30 December
+# 2026: no switch is prompt). The `rebuild` half is sem-ch07-births.
 # Written by Claude, 29 December 2026; subject to change.
 emit Ui.*
 test mod Tests
@@ -16,9 +15,10 @@ fn !Whichever ignore, !e = !e
 @births:
     !add <- Ui.Button($label=$"Add")                                    # 0
     $names <- {{}} then (Insert $names, (Size $names), unit) on !add
-    $starts <- for k, $name <- $names:                                 # 1/[k]
+    $presses <- for k, $name <- $names:                                # 1/[k]
         !started <- @started                                           # 1/[k]/0
-        @ !Whichever $name, !started
-    !heard <- @Switch (!MergeAll (Values $starts))
+        !press <- Ui.Button($label=$"Press {k}")                       # 1/[k]/1
+        @ !Whichever $name, (!started <| (unit on !press))
+    !heard <- @Switch (!MergeAll (Values $presses))
     $count <- 0 then $count + (Len !heard)
     Ui.Label($text=$"heard={$count}")                                  # 2

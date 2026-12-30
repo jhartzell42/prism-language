@@ -86,8 +86,11 @@ impl ^TallyOrder KeepersFirst:
 
 type TallySeats o rest = record:
     $teller: (Text ==> $@(@unit emit Seat.* (Tallied o) Teller | rest))
+    !tellersRemoved: [Text]              # the seats the host takes out of the map this tick
     $keeper: (Text ==> $@(@unit emit Seat.* (Tallied o) Keeper | rest))
+    !keepersRemoved: [Text]
     $viewer: (Text ==> $@(@unit emit Seat.* (Tallied o) Viewer | rest))
+    !viewersRemoved: [Text]
 
 type TallyResults = record:
     $teller: (Text ==> unit)
@@ -119,9 +122,9 @@ impl ^Document (Tallied o) where o: ^TallyOrder:
     # Each role hosted once, by `@HostRole`: what its host answers reaches the places a tick
     # later (ruling HO, Language ch. 6, "Tick by tick").
     fn @HostSeats seats, Supply:
-        (($tellers, !tellersLeft, $telling)) <- @HostRole Fixed<<Teller>>, seats.$teller, Supply
-        (($keepers, !keepersLeft, $keeping)) <- @HostRole Fixed<<Keeper>>, seats.$keeper, Supply
-        (($viewers, !viewersLeft, $viewing)) <- @HostRole Fixed<<Viewer>>, seats.$viewer, Supply
+        (($tellers, !tellersLeft, $telling)) <- @HostRole Fixed<<Teller>>, seats.$teller, seats.!tellersRemoved, Supply
+        (($keepers, !keepersLeft, $keeping)) <- @HostRole Fixed<<Keeper>>, seats.$keeper, seats.!keepersRemoved, Supply
+        (($viewers, !viewersLeft, $viewing)) <- @HostRole Fixed<<Viewer>>, seats.$viewer, seats.!viewersRemoved, Supply
         @ ((TallyResults($teller=$tellers, !tellersLeft=!tellersLeft, $keeper=$keepers, !keepersLeft=!keepersLeft, $viewer=$viewers, !viewersLeft=!viewersLeft), $Merge [[$telling, $keeping, $viewing]]))
 
 impl ^StateDocument (Tallied o) where o: ^TallyOrder:

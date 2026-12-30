@@ -7,7 +7,7 @@
 # run in the worlds of `test_worlds.prism`: a file kept in a hold, and a wire between a
 # client and a server in one program.
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit Ui.*
+emit Ui.* | Prelude.*
 use Tables.*
 use TestWorlds.*
 use Documents.*

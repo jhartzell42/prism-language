@@ -218,6 +218,7 @@ test removed_seat_waiting_request, @table:
         => expect Ui.Label(text="dee (eager at 3): total 4, may not add; accepted")
     compute
     compute
+        => expect Ui.Label(text="bob: total 4, may add; accepted")
 
 # A seat whose sitting changes is built again, alone: bob becomes eager, and adds one by
 # itself when ada's two makes the total 2.

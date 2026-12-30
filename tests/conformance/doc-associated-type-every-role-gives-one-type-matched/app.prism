@@ -1,0 +1,38 @@
+# An impl's method that matches a parameter whose role-indexed associated type one equation
+# gives at every role (`type Request r = AddOne`, `fn Step count, role, AddOne`). prismc
+# matched the constructor on the plain data the trait's Rust method takes for `Request d r`
+# (rustc E0308: expected `Pod`, found `AddOne`). The result side is
+# doc-impl-method-giving-an-associated-type-every-role-gives-one-type.
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+trait ^Document d:
+    type Role
+    type Request (r: Role d)
+    Step: forall (r: Role d). fn d, Fixed r, Request d r -> d
+
+type CountingRole = choice:
+    Counter
+    Doubler
+derive ^Eq, ^Ord, ^Debug
+
+type Count = record:
+    total: Nat
+derive ^Eq, ^Debug
+
+type Change = choice:
+    AddOne
+    Add Nat
+derive ^Eq, ^Debug
+
+impl ^Document Count:
+    type Role = CountingRole
+    type Request r = Change
+    fn Step count, role, AddOne = Count(total=count.total + 1)
+    fn Step count, role, (Add n) = Count(total=count.total + n)
+
+@page: @unit
+@page:
+    Ui.Label($text=$"{(Step Count(total=3), Fixed<<Counter>>, AddOne).total}")       # 0
+    Ui.Label($text=$"{(Step Count(total=3), Fixed<<Doubler>>, (Add 4)).total}")      # 1

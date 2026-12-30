@@ -1,0 +1,7 @@
+# Derived by hand from Part III ch. 6 (an associated type's equation over a variable gives its type at every role).
+test stepped_at_each_role
+
+tick 0
+  added:
+    0: Ui.Label(text="4")
+    1: Ui.Label(text="7")

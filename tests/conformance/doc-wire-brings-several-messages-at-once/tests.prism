@@ -1,0 +1,32 @@
+# The tests of doc-wire-brings-several-messages-at-once.
+emit Ui.*
+use App.*
+
+# Ada adds twice before the wire delivers anything: the server's place for her requests is
+# built for the first and is there for neither.
+test two_first_requests_in_one_tick, @page:
+    build
+    compute until idle
+    click Ui.Button(label="ada adds")
+    click Ui.Button(label="ada adds")
+    compute until idle
+    click Ui.Button(label="deliver")
+    compute until idle
+        => expect Ui.Label(text="bob sees 2")
+        => expect Ui.Label(text="ada sees 2")
+
+# And twice more once her place is there, one a tick, delivered together.
+test two_later_requests_in_one_tick, @page:
+    build
+    compute until idle
+    click Ui.Button(label="ada adds")
+    click Ui.Button(label="deliver")
+    compute until idle
+        => expect Ui.Label(text="ada sees 1")
+    click Ui.Button(label="ada adds")
+    click Ui.Button(label="ada adds")
+    click Ui.Button(label="ada adds")
+    click Ui.Button(label="deliver")
+    compute until idle
+        => expect Ui.Label(text="ada sees 4")
+        => expect Ui.Label(text="bob sees 4")

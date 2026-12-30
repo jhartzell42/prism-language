@@ -1,0 +1,11 @@
+# The tests of sem-switch-misses-the-birth-of-a-for-row.
+emit Ui.*
+use App.*
+
+test a_new_row_is_heard_after_its_first_tick, @births:
+    build
+    click Ui.Button(label="Add")
+    tick
+        => expect Ui.Label(text="heard=0")
+    click Ui.Button(label="Press 0")
+        => expect Ui.Label(text="heard=1")

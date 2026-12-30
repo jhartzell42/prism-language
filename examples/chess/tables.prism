@@ -5,7 +5,7 @@
 # their one argument; the tables the tests run keep the game in memory, but for the saved
 # game's and the remote game's.
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit Ui.* | Pane.* | Gui.* | Console.* | Fs.* | Net.*
+emit Ui.* | Pane.* | Gui.* | Console.* | Fs.* | Net.* | Prelude.*
 use Documents.*
 use Rules.*
 use Squares.*
@@ -29,12 +29,12 @@ LineSeats: fn [Color] -> (Color ==> $@(@unit emit Console.* | Seat.* ChessGame P
 fn LineSeats seated = Map (Each seated, \|color| ((color, $ (@LinePlayer color))))
 
 # The boards of the sides that sit here, side by side, the game kept as `keeping` says.
-@Boards: fn Keeping, [Color] -> @unit emit Pane.* | Gui.* | Fs.* | Net.*
+@Boards: fn Keeping, [Color] -> @unit emit Pane.* | Gui.* | Fs.* | Net.* | Prelude.*
 fn @Boards keeping, seated = @Row 16.0, @widget:
     @Kept keeping, ChessSeats($player=$ (BoardSeats seated), $spectator=$ {{}})
 
 # The terminals of the sides that sit here, the game kept as `keeping` says.
-@Terminals: fn Keeping, [Color] -> @unit emit Console.* | Fs.* | Net.*
+@Terminals: fn Keeping, [Color] -> @unit emit Console.* | Fs.* | Net.* | Prelude.*
 fn @Terminals keeping, seated:
     @Kept keeping, ChessSeats($player=$ (LineSeats seated), $spectator=$ {{}})
 

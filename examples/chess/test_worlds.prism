@@ -3,7 +3,7 @@
 # client and a server in one program (Part IV ch. 10, seams 4 and 5). The tables over them
 # are here too.
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit rest | Ui.* | Seat.* | Net.* | Fs.*
+emit rest | Ui.* | Seat.* | Net.* | Fs.* | Prelude.*
 use Documents.*
 use Rules.*
 use Notation.*
@@ -30,6 +30,7 @@ fn @InHold initial, $guests:
             Seat.Request(..): @ (Accepted on !overwritten)
             Seat.Query(..): @ ? $bytes
             Seat.Leave(..): @ unit
+            Seat.Removed(..): @ unit
 
 # What the file holds, as a viewer of it reads it: nothing yet, the game in `^Pod`'s text,
 # or something else.
@@ -62,12 +63,12 @@ fn HoldsText OtherBytes = "file: not a game's pod text"
 # stops the game and starts it again: the editor seat's blueprint changes with the run's
 # number, so the game's domain is built anew and `@InFile` reads the file it left. A
 # viewer at the file shows what is written.
-@SavedRun: fn Nat -> @unit emit Ui.* | Seat.* File Editor
+@SavedRun: fn Nat -> @unit emit Ui.* | Seat.* File Editor | Prelude.*
 fn @SavedRun run:
     Ui.Label($text=$"run {run}")                                                 # 0
     @Filed ChessSeats($player=$ {{White: $ (@TextPlayer White), Black: $ (@TextPlayer Black)}}, $spectator=$ {{"ada": $ (@SpectatorView "ada")}})   # 1
 
-@savedGame: @unit emit Ui.*
+@savedGame: @unit emit Ui.* | Prelude.*
 @savedGame:
     !restart <- Ui.Button($label=$"restart")                                     # 0
     $run <- 1 then $run + (1 on !restart)
@@ -75,7 +76,7 @@ fn @SavedRun run:
 
 # The same at terminals on the World's disk: `--terminals --file game.pod`. The test
 # supplies the file's contents.
-@savedOnDisk: @unit emit Console.* | Fs.* | Net.*
+@savedOnDisk: @unit emit Console.* | Fs.* | Net.* | Prelude.*
 @savedOnDisk:
     @Terminals (InFile "game.pod"), [[White, Black]]
 

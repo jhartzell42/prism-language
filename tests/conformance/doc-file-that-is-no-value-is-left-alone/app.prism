@@ -1,0 +1,77 @@
+# A game, or any state, saved in a file that holds something else (ruling NV, Jimmy, 30
+# December 2026): `@InFile` gives up with `Documents.NotAValue`, by `Prelude.Unwrap`
+# (Language ch. 9, "Exceptions: a widget giving up"), and never writes the file. Starting
+# from the initial state would lose what the file held at the first change. An empty file
+# is a new one, and starts from the initial state.
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.* | Fs.* | Prelude.*
+test mod Tests
+use Documents.*
+
+# ---- the least document with a state: one role that adds one, and is told the count
+
+type Counting = choice:
+    Counting
+
+type CountingRole = choice:
+    Counter
+derive ^Eq, ^Ord, ^Debug
+
+type Count = record:
+    total: Nat
+derive ^Eq, ^Debug, ^Pod
+
+type AddOne = choice:
+    AddOne
+derive ^Eq, ^Debug
+
+type Asks = choice:
+    Whole
+derive ^Eq, ^Debug
+
+type CountingSeats rest = record:
+    $counter: (Text ==> $@(@unit emit Seat.* Counting Counter | rest))
+
+type CountingResults = record:
+    $counter: (Text ==> unit)
+
+impl ^Document Counting:
+    type Role = CountingRole
+    type SeatId Counter = Text
+    type Request Counter = AddOne
+    type Reason Counter = Never
+    type Query Counter = Asks
+    type Answer Counter = Count
+    type Seats rest = CountingSeats rest
+    type Results = CountingResults
+    type State = Count
+    fn @HostSeats seats, Supply:
+        (($counters, !left, $counting)) <- @HostRole Fixed<<Counter>>, seats.$counter, never, Supply
+        @ ((CountingResults($counter=$counters), ($Merge [[$counting]])))
+
+impl ^StateDocument Counting:
+    fn Step count, Fixed<<Counter>>, name, AddOne = Next Count(total=count.total + 1)
+    fn Read count, Fixed<<Counter>>, name, Whole = count
+
+impl ^SerializableDocument Counting
+
+# ---- the page: the count kept in a file on the World's disk
+
+@Adding: fn Text -> @unit emit Ui.* | Seat.* Counting Counter
+fn @Adding name:
+    $?count <- Seat.Query($query=$ Whole)                                  # 0
+    !add <- Ui.Button($label=$"{name} adds")                               # 1
+    !response <- Seat.Request(!requests=(AddOne on !add))                  # 2
+    Ui.Label($text=$"{name} sees {Seen $?count}")                          # 3
+
+Seen: fn ?Count -> Text
+fn Seen nil = "nothing"
+fn Seen (? count) = "{count.total}"
+
+@Saved: @unit emit Ui.* | Seat.* File Editor | Prelude.*
+@Saved:
+    ignore <- @HostDocument (@InFile<<Counting>> Count(total=0)), CountingSeats($counter=$ {{"ada": $ (@Adding "ada")}})
+
+@page: @unit
+@page:
+    ignore <- @HostDocument (@OnDisk "count.pod"), FileSeats($editor=$ {{unit: $ @Saved}}, $viewer=$ {{}})

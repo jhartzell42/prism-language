@@ -13,7 +13,7 @@
 # names it, `Step<<d>>` (IN); a widget function applied to its settings alone is a value,
 # `@InMemory start` (AF).
 # Written by Claude on the claude-self-hosting branch; subject to change.
-emit rest | Seat.* | Net.*
+emit rest | Seat.* | Net.* | Fs.* | Prelude.*
 
 # ---- the protocol (chapter 3)
 
@@ -67,6 +67,13 @@ tag Seat.Query of Element $?(Answer d r):
 # request fired in the tick its participant leaves is applied, and then the seat goes.
 tag Seat.Leave of Element:
     !?leaves: Request d r
+
+# The program removes this seat, as `@HostRole` is told: its host places one at every seat,
+# so an implementation hears a removal as it hears a request, in the tick it is made. The
+# seat goes first: what it asks in that tick, and what it asked that still waits, is
+# dropped.
+tag Seat.Removed of Element:
+    !removed: unit
 
 # ---- where a request is made (chapter 5)
 
@@ -168,18 +175,20 @@ type Pending d = record:
     due: Due d
     asked: any (r: Role d): ((Fixed r, SeatId d r, Request d r))
 
-# What one place of the guests fires in a tick: a request, or that its participant leaves,
-# with a last request or with none.
+# What one place of the guests fires in a tick: a request, that its participant leaves,
+# with a last request or with none, or that the program removes its seat.
 type Heard d = choice:
     Requested (Pending d)
     Leaving Path
     LeavingWith (Pending d)
+    Removed Path                                 # by the program: the seat, as its path's prefix
 
 !HeardAt: forall d. fn Path, Guest d -> !(Heard d) where d: ^Document
 fn !HeardAt at, guest = match guest:
     any ((role, id, element)): match element:
         Seat.Request(!requests=!requests): Requested (PendingFrom<<d>> at, role, id, !requests)
         Seat.Leave(!?leaves=!?leaves): LeftWith<<d>> at, role, id, !?leaves
+        Seat.Removed(!removed=!removed): (Removed (SeatPathOf at)) on !removed
         otherwise: never
 
 # A request at a place: the place's seat, opened, keeps the request at the seat's role.
@@ -209,17 +218,21 @@ fn Has all, one = Fold all, False, \|found, each| found or each == one
 SeatsIn: fn [Path] -> [Path]
 fn SeatsIn places = Keys (Map (Each places, \|at| ((SeatPathOf at, unit))))
 
-# The seats the program removed: those that sat in the last tick and have no place now,
-# but for a participant that left by its own `Seat.Leave`. A removed seat's requests are
-# all dropped, those already waiting included.
+# The seats the program removed: those it says it removes in this tick (`Seat.Removed`), and
+# those that sat in the last tick and have no place now, but for a participant that left
+# by its own `Seat.Leave`. A removed seat's requests are all dropped, those already waiting
+# included.
 Kicked: fn [Path], [Path], [Heard d] -> [Path]
 fn Kicked before, places, heard:
     let now = SeatsIn places
     let left = Fold heard, [[]], \|all, one| match one:
         Leaving seat: Push all, seat
         LeavingWith pending: Push all, (SeatPathOf pending.due.at)
-        Requested pending: all
-    Filter before, \|seat| not (Has now, seat) and not (Has left, seat)
+        otherwise: all
+    let removed = Fold heard, [[]], \|all, one| match one:
+        Removed seat: Push all, seat
+        otherwise: all
+    Append removed, (Filter before, \|seat| not (Has now, seat) and not (Has left, seat))
 
 # The requests due in a tick: those that waited, the longest first, then this tick's own
 # by place. A leaving's last request is due as a request; its seat goes after it.
@@ -228,7 +241,7 @@ fn DueThisTick waiting, heard:
     let arrived = Fold heard, [[]], \|all, one| match one:
         Requested pending: Push all, pending
         LeavingWith pending: Push all, pending
-        Leaving seat: all
+        otherwise: all
     Append waiting, (Values (Map (Each arrived, \|pending| ((pending.due.at, pending)))))
 
 # One tick: the requests due, but for those of a seat the program removed; the document's
@@ -304,6 +317,7 @@ fn SupplierFrom $?state, !responses = \|path, prompt asking| match asking:
         Seat.Request(..): @ !Filter (?ResponseTo<<d>> role, path, !responses)
         Seat.Query($query=$query): @ $ReadLive<<d>> $?state, role, id, $query
         Seat.Leave(..): @ unit
+        Seat.Removed(..): @ unit
 
 # ---- a state that can be written down (chapter 4) and kept in a file (chapters 6 and 7)
 
@@ -319,30 +333,55 @@ tag Documents.NotAValue of Fault
 # A document whose state can be written down. `@InFile` sits at a file's editor seat: it
 # reads the file once, when it arrives, and writes it after every change; the hold is the
 # truth, and queries are answered from it. Before the file arrives every request waits
-# (doubt LD), and an empty file is the initial state.
+# (doubt LD), and an empty file is the initial state. A file whose bytes are no such state is
+# left as it is (ruling NV): the state never arrives, so nothing is applied or written, and
+# the widget gives up with `~Decode`'s fault, `Documents.NotAValue` (`Prelude.Unwrap`,
+# Language ch. 9), which whoever supervises it hears.
 trait ^SerializableDocument d where d: ^StateDocument, State d: ^SerializableValue:
-    @InFile: fn State d, prompt Guests d -> @(Supplier d) emit Seat.* File Editor
+    @InFile: fn State d, prompt Guests d -> @(Supplier d) emit Seat.* File Editor | Prelude.*
     fn @InFile initial, $guests:
         $?bytes <- Seat.Query($query=$ Contents)                       # this domain sits at a file
         !fired <- for at, $element <- $guests:
             @Switch (!HeardAt<<d>> at, $element)
-        !again <- @Defer (!Filter (?StillWaiting !outcome))
+        # due again a tick after a request waits its turn, and a tick after the file is read;
+        # until then nothing runs
+        !again <- @Defer ((!Gate (IsThere $?state), (!Filter (?StillWaiting !outcome))) <| Touched !read)
         let !heard = (Values !fired) <| ([[]] on !again)
         let !outcome = StepHeardWhenKnown<<d>> $?state, $seated, (Keys $guests), $waiting, !heard
         !read <- @Arrived $?bytes                                      # the file, read once
-        $?state <- nil then ? ((Decoded<<d>> initial, !read) <| (!Filter (?StateOf !outcome)))
+        let !~decoded = ~Decoded<<d>> initial, !read
+        $?state <- nil then ? ((!Filter (?Worked !~decoded)) <| (!Filter (?StateOf !outcome)))
         $waiting <- [[]] then WaitingOf !outcome
         $seated <- [[]] then SeatsIn (Keys (!Updated $guests))
         !written <- Seat.Request(!requests=(Replace (Encode (!Filter (?StateOf !outcome)))))   # write through
+        @GiveUpOn !~decoded                                            # a file that is no state
         @ SupplierFrom<<d>> $?state, (ResponsesOf !outcome)
 
 # A file's bytes as a state: nothing written yet is the initial state; bytes the state's
-# `~Decode` refuses are the initial state too, and the next change writes it anew (doubt
-# OE's sibling: a file another program broke).
-Decoded: forall d. fn State d, [U8] -> State d where d: ^SerializableDocument
-fn Decoded initial, bytes = if (Len bytes) == 0: initial else: match ~Decode<<State d>> bytes:
-    ~ state: state
-    otherwise: initial
+# `~Decode` refuses are its fault.
+~Decoded: forall d. fn State d, [U8] -> ~(State d) where d: ^SerializableDocument
+fn ~Decoded initial, bytes = if (Len bytes) == 0: ~ initial else: ~Decode<<State d>> bytes
+
+# The widget gives up on the first failure (Language ch. 9, "Exceptions: a widget giving
+# up"); what worked is not sent, so it costs no tick.
+@GiveUpOn: fn !~a -> @unit emit Prelude.*
+fn @GiveUpOn !~attempt:
+    !ignored <- Prelude.Unwrap(!~value=(!Filter (?Failing !~attempt)))
+    @ unit
+
+?Failing: fn ~a -> ?~unit
+fn ?Failing (~ ignore) = nil
+fn ?Failing (Error(kind=kind, message=message)) = ? Error(kind=kind, message=message)
+
+IsThere: fn ?a -> Bool
+fn IsThere nil = False
+fn IsThere (? ignore) = True
+
+# What worked, if it did.
+?Worked: fn ~a -> ?a
+fn ?Worked ~attempt = match ~attempt:
+    ~ value: ? value
+    otherwise: nil
 
 # The first value a loading dynamic takes, as an event: fires once, as the widget starts
 # if the value is there already (a host's dynamic answer is told in the tick its place is
@@ -407,30 +446,45 @@ impl ^Document File:
     # Each role hosted once, by `@HostRole`: what its host answers reaches the places a tick
     # later (ruling HO, Language ch. 6, "Tick by tick").
     fn @HostSeats seats, Supply:
-        (($editors, !editorsLeft, $editorTree)) <- @HostRole Fixed<<Editor>>, seats.$editor, Supply
-        (($viewers, !viewersLeft, $viewerTree)) <- @HostRole Fixed<<Viewer>>, seats.$viewer, Supply
+        (($editors, !editorsLeft, $editorTree)) <- @HostRole Fixed<<Editor>>, seats.$editor, never, Supply
+        (($viewers, !viewersLeft, $viewerTree)) <- @HostRole Fixed<<Viewer>>, seats.$viewer, never, Supply
         @ ((FileResults($editor=$editors, !editorsLeft=!editorsLeft, $viewer=$viewers, !viewersLeft=!viewersLeft), ($Merge [[$editorTree, $viewerTree]])))
 
 # A file of the World's at a path, as a file document's implementation: its contents live,
-# each tick's last replace written through. A file the World cannot read (missing, or not
-# UTF-8) reads as no bytes, so the first replace makes it.
-@OnDisk: fn Text, prompt Guests File -> @(Supplier File) emit Fs.*
+# each tick's last replace written through. A file that is not there reads as no bytes, so
+# the first replace makes it. A file that is there and cannot be read (not allowed, not
+# UTF-8) is never answered as if it were empty, which would have it written over (ruling
+# NV): the widget gives up with the World's fault (`Prelude.Unwrap`), as it does when a
+# write fails.
+@OnDisk: fn Text, prompt Guests File -> @(Supplier File) emit Fs.* | Prelude.*
 fn @OnDisk path, $guests:
     $~contents <- Fs.Contents(path=path)                                   # 0: the file as it is
     !replaces <- for at, $element <- $guests:                              # 1: each place's replaces
         @Switch (!ReplacesAt at, $element)
     let !replaced = !Filter (?LastOf (Values !replaces))
     !~written <- Fs.File(path=path, !requests=(Fs.Write (TextOf !replaced)))   # 2: written through
+    !born <- @started                                                      # 3
+    @GiveUpOn (~Reads (($~contents on !born) <| !Updated $~contents))      # 4
+    @GiveUpOn !~written                                                    # 5
     @ \|at, prompt asking| match asking:
         any ((role, id, element)): match element:
             Seat.Request(..): @ (Accepted on !replaced)
-            Seat.Query(..): @ ? (BytesOf $~contents)
+            Seat.Query(..): @ ?BytesOf $~contents
             Seat.Leave(..): @ unit
+            Seat.Removed(..): @ unit
 
-# A file's text as bytes; a file the World could not read, as none.
-BytesOf: fn ~Fs.Contents -> [U8]
-fn BytesOf (~ contents) = Utf8Bytes contents.text
-fn BytesOf ~failed = [[]]
+# A file's text as bytes: none in a file that is not there; no answer for one that could
+# not be read.
+?BytesOf: fn ~Fs.Contents -> ?[U8]
+fn ?BytesOf ~contents = match ~Reads ~contents:
+    ~ bytes: ? bytes
+    otherwise: nil
+
+# The same, with the fault of a file that is there and could not be read.
+~Reads: fn ~Fs.Contents -> ~[U8]
+fn ~Reads (~ contents) = ~ (Utf8Bytes contents.text)
+fn ~Reads (Error(kind=Fs.NotFound, ..)) = ~ [[]]
+fn ~Reads (Error(kind=kind, message=message)) = Error(kind=kind, message=message)
 
 # Bytes as a file's text: bytes that are not UTF-8 are written as none, since a `Text` holds
 # only UTF-8.
@@ -502,22 +556,29 @@ trait ^RemoteDocument d where d: ^Document, Request d _: ^SerializableValue, Rea
                 Seat.Request(..): @ !Filter (?ResponseFrom<<d>> role, path, !arrived)
                 Seat.Query(..): @AnswerFrom<<d>> role, path, !arrived
                 Seat.Leave(..): @ unit
+                Seat.Removed(..): @ unit
     # The other end: each message from a connection fired at the host this sits under,
     # as the seat's own request or query; each response and answer sent back.
     # The caller decides the connection's role, as it decides any seat's.
     @Serve: forall (r: Role d). fn Fixed r, Connection -> @unit emit Seat.* d r | Net.* | rest
     fn @Serve role, connection:
         !received <- Net.Channel(connection=connection, !sends=(Values !replies))
-        $open <- {{}} then Fold !received, $open, Opened    # the far end's places, by path
-        !replies <- for at, $message <- $open:
-            @Answer<<d>> role, at, $message
+        $open <- {{}} then OpenedBy !received, $open        # the far end's places, by path
+        !replies <- for at, $first <- $open:
+            @Answer<<d>> role, at, $first, !received
         @ unit
 
-# The far end's places after a message: a request or a query opens or changes its place,
-# a leaving closes the seat's.
-Opened: fn (Path ==> Message), Message -> (Path ==> Message)
-fn Opened open, (Departing at) = Fold (Keys open), open, \|kept, path| if (SeatPathOf path) == at: Remove kept, path else: kept
-fn Opened open, message = Insert open, (PlaceOf message), message
+# The far end's places after a tick's messages, each with the messages that opened it: a
+# request or a query at a new path opens a place, a leaving closes the seat's. A place that
+# is open already hears its later messages itself (`@Answer`).
+OpenedBy: fn [Message], (Path ==> [Message]) -> (Path ==> [Message])
+fn OpenedBy messages, before = Fold messages, before, \|open, message| match message:
+    Departing seat: Fold (Keys open), open, \|kept, path| if (SeatPathOf path) == seat: Remove kept, path else: kept
+    otherwise:
+        let at = PlaceOf message
+        match ?Get before, at:
+            ? ignore: open
+            nil: Insert open, at, (Push (Or (?Get open, at), [[]]), message)
 
 PlaceOf: fn Message -> Path
 fn PlaceOf (Asking at, ignore) = at
@@ -527,14 +588,18 @@ fn PlaceOf (Answering at, ignore) = at
 fn PlaceOf (Departing at) = at
 
 # One of the far end's places, placed here at its seat's role: its request or query
-# decoded at the role's own types, its response or answer sent back written down. A place
-# is built at the end of the tick its first message came, so it reads that message as it
-# starts (`@started`), and every later one as it comes.
-@Answer: forall d (r: Role d). fn Fixed r, Path, prompt $Message -> @!Message emit Seat.* d r where d: ^RemoteDocument
-fn @Answer role, at, $message:
+# decoded at the role's own types, its response or answer sent back written down. A place is
+# built at the end of the tick its first messages came, `$first`, and hears its later ones
+# in `!received`. It takes them in order, one a tick, each the tick after it came
+# (`@OneEachTick`): a wire may bring in one tick what the far end sent in several, a place asks
+# once a tick, and a first request made in the place's own first tick would reach an
+# implementation whose `for` over the guests has no row for the place yet.
+@Answer: forall d (r: Role d). fn Fixed r, Path, $[Message], prompt ![Message] -> @!Message emit Seat.* d r where d: ^RemoteDocument
+fn @Answer role, at, $first, !received:
     !born <- @started
-    let !heard = ($message on !born) <| !Updated $message
-    $kind <- @Distinct (KindOf $message)                    # a place's kind never changes
+    let !later = Filter !received, \|message| (PlaceOf message) == at
+    !heard <- @OneEachTick (!MergeWith Append, [[($first on !born), !later]])
+    $kind <- @Distinct (KindOf $first)                      # a place's kind never changes
     $!sent <- rebuild $kind:                                # so this builds once
         match _:
             AskedPlace:
@@ -547,6 +612,21 @@ fn @Answer role, at, $message:
     !sending <- @Switch $!sent
     @ !sending
 
+# The items of an event's lists, one a tick in the order they came, the first the tick
+# after its list. While some wait, `!turn` fires in every tick.
+@OneEachTick: fn ![a] -> @!a emit unit
+fn @OneEachTick !lists:
+    !turn <- @Defer (!Filter (?NotEmpty !left))
+    let !left = Append (Drop $waiting, 1), (!lists <| ([[]] on !turn))
+    $waiting <- [[]] then !left
+    @ !Filter (?FirstOf $waiting on !turn)
+
+?NotEmpty: fn [a] -> ?unit
+fn ?NotEmpty all = if (Len all) == 0: nil else: ? unit
+
+?FirstOf: fn [a] -> ?a
+fn ?FirstOf all = all[0]
+
 # What a far place is, by the first message it sent.
 type PlaceKind = choice:
     AskedPlace
@@ -554,25 +634,26 @@ type PlaceKind = choice:
     OtherPlace
 derive ^Eq, ^Debug
 
-KindOf: fn Message -> PlaceKind
-fn KindOf (Asking ignore, ignore2) = AskedPlace
-fn KindOf (Querying ignore, ignore2) = QueriedPlace
-fn KindOf ignore = OtherPlace
+KindOf: fn [Message] -> PlaceKind
+fn KindOf messages = match messages[0]:
+    ? message: match message:
+        Asking ignore, ignore2: AskedPlace
+        Querying ignore, ignore2: QueriedPlace
+        otherwise: OtherPlace
+    nil: OtherPlace
 
 # A query place of the far end: its query held as it arrives, the element placed once the
-# first query reads, and each answer as it changes sent back written down.
+# first query reads and placed anew as the query changes, and its answer, as a dynamic, sent
+# back written down each time it changes. No answer is sent before there is one.
 @Queried: forall d (r: Role d). fn Path, prompt !Message -> @!Message emit Seat.* d r where d: ^RemoteDocument
 fn @Queried at, !heard:
     $?query <- nil then ?QueriedIn<<d, r>> !heard
-    $!sent <- rebuild $?query:                  # placed anew as the query changes
+    $$?answered <- rebuild $?query:
         match _:
-            ? query:
-                $?answer <- Seat.Query($query=$ query)
-                !asked <- @started              # the answer as the place starts, then as it changes
-                @ (Answering at, (AnswerBytes<<d, r>> $?answer)) on (!asked <| Happened (!Updated $?answer))
-            nil: @ never
-    !sending <- @Switch $!sent
-    @ !sending
+            ? query: Seat.Query($query=$ query)
+            nil: @ $nil
+    $?answer <- @Flatten $$?answered
+    @ (Answering at, (Encode (!Filter (!Updated $?answer))))
 
 # What a seat's places send up: each request as it fires, each query as it starts and as
 # it changes, and a leaving, with its last request first if it has one.
@@ -592,6 +673,7 @@ fn !SentAt at, guest, !changed = match guest:
         Seat.Request(!requests=!requests): One (Asking at, (Encode !requests))
         Seat.Query($query=query): One (Querying at, (Encode query)) on !changed
         Seat.Leave(!?leaves=!?leaves): LeavingMessages<<d>> role, at, !?leaves
+        Seat.Removed(!removed=!removed): One (Departing (SeatPathOf at)) on !removed
 
 
 # A list of one (a function, so it lifts over an event where a list literal does not).
@@ -647,11 +729,6 @@ fn ?ResponseOf bytes = match Take bytes, 1:
         ? why: ? (Declined why)
         nil: nil
     otherwise: nil
-
-# An answer written down; a query place not yet answered sends nothing.
-AnswerBytes: forall d (r: Role d). fn ?(Answer d r) -> [U8] where d: ^RemoteDocument
-fn AnswerBytes (? answer) = Encode answer
-fn AnswerBytes nil = [[]]
 
 # A value of a serializable type read back from bytes; none from bytes it refuses.
 ?DecodedAs: forall t. fn [U8] -> ?t where t: ^SerializableValue
@@ -716,13 +793,16 @@ fn @HostDocument Implement, seats:
 # place hears them the next tick; what passes up by `@Element` is forwarded, this tick
 # (ruling HO, Language ch. 6, "Tick by tick"). `$tree`, and the departures read off it, are prompt in nothing. Its results are each seat's result and,
 # each tick, the seats whose participants left: the program's map still holds them until
-# it removes them (Jimmy, 13 November, ruling SL).
-@HostRole: forall d (r: Role d). fn Fixed r, $(SeatId d r ==> $@(@a emit Seat.* d r | rest)), Supplier d -> @(($(SeatId d r ==> a), ![SeatId d r], Guests d)) emit rest where d: ^Document
-fn @HostRole role, $seats, Supply:
-    (($results, $tree)) <- @Host (@Seated $seats), \|path, prompt element| match element:
+# it removes them (Jimmy, 13 November, ruling SL). `!removed` names the seats the program
+# removes, in the tick it takes them out of `$seats` (ruling RS): the map alone shows a
+# removal a tick late, when what the seat asked in its last tick has been applied.
+@HostRole: forall d (r: Role d). fn Fixed r, $(SeatId d r ==> $@(@a emit Seat.* d r | rest)), ![SeatId d r], Supplier d -> @(($(SeatId d r ==> a), ![SeatId d r], Guests d)) emit rest where d: ^Document
+fn @HostRole role, $seats, !removed, Supply:
+    (($results, $tree)) <- @Host (@Seated<<d, r>> $seats, !removed), \|path, prompt element| match element:
         Seat.Request(..): Supply (RolePathOf role, path), (any ((role, (SeatIdAt<<d, r>> path), element)))
         Seat.Query(..): Supply (RolePathOf role, path), (any ((role, (SeatIdAt<<d, r>> path), element)))
         Seat.Leave(..): @ unit
+        Seat.Removed(..): @ unit
         otherwise: @Element element
     !leaving <- for at, $element <- $tree:                 # the seats whose participants leave
         @Switch (!LeavesAt<<d, r>> at, $element)
@@ -761,8 +841,15 @@ SeatIdAt: forall d (r: Role d). fn Path -> SeatId d r where d: ^Document = runti
 # blueprint changes. The seats need no `prompt`: changing the map builds and ends guests
 # (ownership), and what each guest gives back borrows what `a` borrows, read at each call
 # by its argument's type (claude/promptness-checker.md, "Lifetimes ride inside types").
-@Seated: fn $(k ==> $@(@a emit rest)) -> @$(k ==> a) emit rest
-fn @Seated $seats:
+# Beside each guest, its seat's removal by the program (`Seat.Removed`).
+@Seated: forall d (r: Role d). fn $(SeatId d r ==> $@(@a emit Seat.* d r | rest)), ![SeatId d r] -> @$(SeatId d r ==> a) emit Seat.* d r | rest where d: ^Document
+fn @Seated $seats, !removed:
     for seat, $@guest <- $seats:
-        rebuild $@guest:
+        $result <- rebuild $@guest:
             _
+        Seat.Removed(!removed=(!Filter (?Among seat, !removed)))
+        @ $result
+
+# Whether one is among several, as an event's filter reads it.
+?Among: fn a, [a] -> ?unit where a: ^Eq
+fn ?Among one, several = if Has several, one: ? unit else: nil

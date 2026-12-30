@@ -1,0 +1,50 @@
+# The tests of doc-file-that-is-no-value-is-left-alone.
+emit Ui.* | Fs.* | Prelude.*
+use App.*
+use Documents.*
+use Fs.*
+
+# The file holds a letter. The program gives up with the fault, and Ada's request, which
+# waits for the state, never reaches the file.
+test a_file_that_is_no_value, @page:
+    with Fs.Contents(path="count.pod") = ~ Contents(text="Dear Ada,"), build
+    compute
+        => requested Prelude.Unwrap, Error(kind=Documents.NotAValue, ..)
+    click Ui.Button(label="ada adds")
+        => unrequested Fs.File(path="count.pod")
+    compute until idle
+        => unrequested Fs.File(path="count.pod")
+
+# An empty file is a new one: the count starts at nothing and is written.
+test an_empty_file, @page:
+    with Fs.Contents(path="count.pod") = ~ Contents(text=""), build
+    compute until idle
+        => expect Ui.Label(text="ada sees 0")
+    click Ui.Button(label="ada adds")
+        => requested Fs.File(path="count.pod"), Write ignore
+        => unrequested Prelude.Unwrap
+    compute until idle
+        => expect Ui.Label(text="ada sees 1")
+
+# A request made in the tick the file is read waits a tick, and is applied to what was read.
+test a_request_as_the_file_is_read, @page:
+    with Fs.Contents(path="count.pod") = ~ Contents(text="Count(total=4)"), build
+    click Ui.Button(label="ada adds")
+    compute until idle
+        => expect Ui.Label(text="ada sees 5")
+
+# A file that is not there is a new one too.
+test no_file, @page:
+    with Fs.Contents(path="count.pod") = Error(kind=Fs.NotFound, message="no such file"), build
+    compute until idle
+        => expect Ui.Label(text="ada sees 0")
+
+# A file that is there and is not text cannot be read, and is not written over either.
+test a_file_that_is_not_text, @page:
+    with Fs.Contents(path="count.pod") = Error(kind=Fs.NotText, message="not UTF-8"), build
+    compute
+        => requested Prelude.Unwrap, Error(kind=Fs.NotText, ..)
+    click Ui.Button(label="ada adds")
+    compute until idle
+        => expect Ui.Label(text="ada sees nothing")
+        => unrequested Fs.File(path="count.pod")

@@ -1,0 +1,21 @@
+# Derived by hand from rulings ST and NP: the click at 1 builds row 0 at the tick's end; its `@started` fires at 2, where the `for`'s result still samples as the empty map, so the switch hears nothing; from 3 it hears the row, and the press at 3 counts.
+test a_new_row_is_heard_after_its_first_tick
+
+tick 0
+  added:
+    0: Ui.Button(label="Add")
+    2: Ui.Label(text="heard=0")
+
+tick 1
+  in:
+    0: click
+  added:
+    1.[0].1: Ui.Button(label="Press 0")
+
+tick 2
+
+tick 3
+  in:
+    1.[0].1: click
+  changed:
+    2: Ui.Label(text="heard=1")

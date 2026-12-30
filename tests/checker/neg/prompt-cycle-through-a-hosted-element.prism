@@ -1,0 +1,34 @@
+# An event that causes itself in one tick, through an element: the page gives `!loop` to a
+# guest, the guest says it in an element, and the page hears the element through the guest's
+# tree in the same tick and makes `!loop` of it. The checker takes it today, since it holds
+# an element tree prompt in nothing (ruling HO), and the program panics at the first click
+# (`Port::raise`, "a combinator sits above itself").
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.*
+
+tag Talk.Say of Element:
+    !words: Nat
+
+@Echo: fn prompt !Nat -> @unit emit Ui.* | Talk.*
+fn @Echo !heard:
+    !start <- Ui.Button($label=$"start")
+    Talk.Say(!words=((1 on !start) <| (Plus !heard)))
+
+Plus: fn Nat -> Nat
+fn Plus n = n + 1
+
+!Said: fn Elem (Talk.* | r) -> !Nat
+fn !Said element = match element:
+    Talk.Say(!words=!words): !words
+    otherwise: never
+
+@page: @unit
+@page:
+    ((ignore, $tree)) <- @Host (@Echo !loop), \|path, prompt element| match element:
+        Talk.Say(..): @ unit
+        otherwise: @Element element
+    !said <- for at, $element <- $tree:
+        @Switch (!Said $element)
+    let !loop = Fold (Values !said), 0, \|a, b| a + b
+    $last <- 0 then !loop
+    Ui.Label($text=$"{$last}")
