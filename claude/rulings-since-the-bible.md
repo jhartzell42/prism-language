@@ -456,3 +456,17 @@ are kept here, with his words, until they are woven into the Bible. Nothing is r
   Documents ch. 5, "A hand-written implementation" ("no tick is added"), and ch. 3,
   "Timing" (a request fired at n is applied at n, its response at n+1). Not to be
   implemented until he rules again.
+
+## 30 December 2026
+
+- **NP** No switch is prompt. In the tick its dynamic updates, `@Switch` hears the event the
+  dynamic held before, for every dynamic whatever made it; it is Reflex's `switchDyn` and
+  never `switchPromptlyDyn`. That refusal is Jimmy's own ruling, not Claude's: "switches
+  aren't prompt. No promptness in switches ... that is MY RULING and I REALLY MEAN IT",
+  "We're not doing b" (b: `@Switch` following the update event). It refuses with it the
+  change of the same morning that made a switch over a structural dynamic hear a newborn's
+  first tick (`Cx::settled`, `Cx::holds_switch`), which is to be taken out.
+- **NV** The fault of bytes that are no value of a type keeps the name
+  `Documents.NotAValue`, and `@InFile` surfaces it and leaves the file as it is. Refused:
+  starting from the initial state, whose next change overwrites the damaged file. Jimmy, 30
+  December: "Yes to both".
