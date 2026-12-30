@@ -1,0 +1,8 @@
+# The tests of doc-pod-children.
+emit Ui.*
+use App.*
+
+test the_nested_values_in_field_order, @page:
+    build
+        => expect Ui.Label(text="2")
+        => expect Ui.Label(text="0")

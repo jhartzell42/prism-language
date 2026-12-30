@@ -280,7 +280,7 @@ fn spellings_round_trip() {
         "? Card(rank=Four, suit=Spades)",
         "Write \"end of page 1\\n\"",
         "? (Letter \"a\")",
-        "{1: \"a\", 2: \"b\"}",
+        "{{1: \"a\", 2: \"b\"}}",
         "[[1, 2, 3]]",
         "[[]]",
         "((1, \"x\"))",
@@ -313,7 +313,7 @@ fn spellings_round_trip() {
 #[test]
 fn typed_values_print_and_cross_as_pods() {
     let m: Map<Text, Array<Option<Int>>> = Map::unit("k".into(), Array::from(vec![Some(Int::from(1)), None]));
-    assert_eq!(show(&m), "{\"k\": [[? 1, nil]]}");
+    assert_eq!(show(&m), "{{\"k\": [[? 1, nil]]}}");
     assert_eq!(Map::<Text, Array<Option<Int>>>::from_pod(&m.to_pod()).unwrap(), m);
     let failed: Result<Text, Error> = Err(Error::new("Fs.NotFound", "gone"));
     assert_eq!(show(&failed), "Error(kind=Fs.NotFound, message=\"gone\")");
@@ -520,4 +520,44 @@ fn a_hold_written_twice_in_a_tick_fails_it() {
     let f = rt.close(cx).err().expect("the tick fails");
     assert_eq!(f.kind, "Runtime.TwoWrites");
     assert_eq!(f.message, "a hold written twice in tick 0");
+}
+
+// ---- Event values let go ---------------------------------------------------------------
+
+/// A mapped event let go leaves its source with no subscriber: a `rebuild` that maps an
+/// outer event at each generation would otherwise add one per generation for as long as
+/// the outer event lives. While a reader is subscribed the mapped event still fires, though
+/// the reader let the event value go.
+fn leaves_nothing_behind<U: Clone + 'static>(map: impl Fn(&Event<Option<Int>>) -> Event<U>) {
+    let source: Rc<Port<Option<Int>>> = Rc::new(Port::new());
+    let ev = Event::of(&source);
+    for _ in 0..3 {
+        drop(map(&ev));
+    }
+    assert_eq!(source.demand(), Demand::Idle, "a mapped event nobody hears is gone, and its subscription with it");
+
+    let mapped = map(&ev);
+    let port = mapped.port.clone();
+    let heard = Rc::new(RefCell::new(0));
+    let h2 = heard.clone();
+    let h = port.subscribe(Rc::new(move |_: &U, _: &mut Cx| -> Done {
+        *h2.borrow_mut() += 1;
+        Ok(())
+    }));
+    drop(mapped);
+    let r = ready();
+    let mut rt = Runtime::new();
+    let mut cx = rt.build(&r);
+    source.fire(Some(Int::from(1)), &mut cx).unwrap();
+    assert_eq!(*heard.borrow(), 1, "a subscriber holds the mapped event");
+    port.unsubscribe(h);
+    assert_eq!(source.demand(), Demand::Idle, "the last subscriber left, and the source is let go");
+    rt.close(cx).unwrap();
+}
+
+#[test]
+fn an_event_mapped_and_let_go_leaves_nothing_behind() {
+    leaves_nothing_behind(|ev| ev.map(|v| v.clone()));
+    leaves_nothing_behind(|ev| ev.map_at(|v, _| v.clone()));
+    leaves_nothing_behind(|ev| ev.filter_some());
 }

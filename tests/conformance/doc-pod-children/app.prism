@@ -1,0 +1,59 @@
+# `Children` of `^Pod` (Type System ch. 5, "Fields, nesting and the row"): the values of a
+# type nested in a value of it, in field order. A field of the type itself, an array, an
+# optional or a map of it holds them; a field of another `^Pod` type is a plain value and
+# is not looked into, though it holds the type again (`Shelf` below). One level only: the
+# children's own children are asked of them.
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+type Tree = choice:
+    Leaf Nat
+    Fork Tree, Nat, Tree
+derive ^Eq, ^Debug, ^Pod
+
+type Folder = record:
+    name: Text
+    inside: [Folder]
+    ?link: Folder
+    named: Text ==> Folder
+derive ^Eq, ^Debug, ^Pod
+
+# Nested through a tuple in an array, and at a type parameter.
+type Rose a = choice:
+    Rose a, [((Nat, Rose a))]
+derive ^Eq, ^Debug, ^Pod
+
+type Shelf = record:
+    books: [Book]
+derive ^Eq, ^Debug, ^Pod
+
+type Book = record:
+    title: Text
+    ?sequel: Book
+    kept: Shelf
+derive ^Eq, ^Debug, ^Pod
+
+# Every value under one, itself counted: what a program asks of `Children` generically.
+Size: unbounded fn t -> Nat where t: ^Pod
+fn Size x = Fold (Children x), 1, \|total, child| total + (Size child)
+
+Empty: fn Text -> Folder
+fn Empty name = Folder(name=name, inside=[[]], ?link=nil, named={{}})
+
+NamesOf: fn [Folder] -> [Text]
+fn NamesOf folders = Each folders, \|folder| folder.name
+
+@page: @unit
+@page:
+    let tree = Fork (Fork (Leaf 1), 2, (Leaf 3)), 4, (Leaf 5)
+    Ui.Label($text=$"{Debug (Children tree)}")                                       # 0
+    Ui.Label($text=$"{Debug (Children (Leaf 1))} {Size tree}")                       # 1
+    let folder = Folder(name="root", inside=[[Empty "a", Empty "b"]], ?link=(? Empty "c"), named={{"e": Empty "e", "d": Empty "d"}})
+    Ui.Label($text=$"{Debug (NamesOf (Children folder))} {Size folder}")             # 2
+    let rose = Rose "top", [[((1, (Rose "left", [[]]))), ((2, (Rose "right", [[]])))]]
+    Ui.Label($text=$"{Len (Children rose)}")                                 # 3
+    let second = Book(title="two", ?sequel=nil, kept=Shelf(books=[[]]))
+    let first = Book(title="one", ?sequel=(? second), kept=Shelf(books=[[second, second]]))
+    Ui.Label($text=$"{Debug (Each (Children first), \|book| book.title)}")           # 4
+    Ui.Label($text=$"{Len (Children (Size tree))}")                                    # 5
