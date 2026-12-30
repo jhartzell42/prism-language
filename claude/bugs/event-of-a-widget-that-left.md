@@ -14,8 +14,10 @@
   (ruling ZB), and that a widget's own events never fire again. It does not say whether an
   event computed from somebody else's is the widget's own.
 - **Why it matters.** Silent, an event that comes in the owed tick is heard by neither the old
-  generation nor the new. No person can cause it, since a world runs the owed tick at once,
-  but an `@Defer` or an answer due in that tick can.
+  generation nor the new. A world gives an input it already has to the tick that is owed
+  (`drive`, `runtime/rust/src/world/mod.rs`; `worlds/canvas/rust/src/app.rs`), so of two
+  quick key presses, the first of which replaces the generation, the second can be lost. An
+  `@Defer` or an answer due in that tick is lost the same way.
 - **Claude's recommendation:** an event computed from a living event goes on firing, and only
   what the widget itself made (its `@started`, its places' answers) is `never`. That is
   Reflex's answer, and an event stays equal to any other computed the same way.

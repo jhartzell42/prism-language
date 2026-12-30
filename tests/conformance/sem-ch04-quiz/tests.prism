@@ -12,5 +12,6 @@ test two_right_then_start_over, @quiz:
     click Ui.Button(label="Start over")
         => expect Ui.Label(text="keep going")
         => expect Ui.Label(text="Round 2")
+    tick                                    # owed: the switch takes round 2 (ruling NP)
     click at 1.#1.1.[1].2, click at 1.#1.1.[2].2
         => expect Ui.Label(text="1 right")
