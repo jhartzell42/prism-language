@@ -901,9 +901,16 @@ pub fn widget_parts_blueprint<E: 'static, A: Clone + 'static, R: 'static>(
             Scope::World => (build(path, base, cx)?, false),
             Scope::Hosted(host) => (build_hosted(path, base, host.clone(), host_moved(host), cx)?, true),
         };
-        let (first, _subscribed) = output_parts(&parts(&made.result), &sink, cx);
+        let (first, subscribed) = output_parts(&parts(&made.result), &sink, cx);
+        // the answers' subscriptions, let go when the row leaves
+        let (subscribed, leave) = (Rc::new(subscribed), made.leave);
+        let leave: Rc<dyn Fn(&mut Cx)> = Rc::new(move |cx| {
+            let done = subscribed.clone().leave(cx);
+            cx.keep(done);
+            leave(cx)
+        });
         let (document, deliver) = if hosted { (Some(made.document), Some(made.deliver)) } else { (None, None) };
-        Ok(Supplied { node: made.node, first, forwards: false, entry: None, built: made.built, leave: Some(made.leave), document, deliver })
+        Ok(Supplied { node: made.node, first, forwards: false, entry: None, built: made.built, leave: Some(leave), document, deliver })
     })
 }
 
@@ -1266,6 +1273,16 @@ pub struct Host<E, A, P> {
     /// The global height the child's requests fire at: one for all its places, only ever
     /// raised ([`Host::request_above`]).
     request_height: Cell<u32>,
+    /// The answers sent down by path the host hears ([`Host::hear`]).
+    heard: RefCell<Vec<(Rc<Port<Map<Path, A>>>, Handle)>>,
+}
+
+impl<E, A, P> Drop for Host<E, A, P> {
+    fn drop(&mut self) {
+        for (port, h) in self.heard.get_mut().drain(..) {
+            port.unsubscribe(h);
+        }
+    }
 }
 
 impl<E: Level + Eq, A: OutputOf<E>, P: 'static> Host<E, A, P> {
@@ -1273,7 +1290,7 @@ impl<E: Level + Eq, A: OutputOf<E>, P: 'static> Host<E, A, P> {
     /// `enclosing` the host whose scope the line stands in, if any; `deliver` and `moved`
     /// the owner's emitted `host_k_answer` and `host_k_moved`.
     pub fn new(at: Path, rows: Rows<E, A>, supplier: Supplier<E, A>, enclosing: Option<Rc<dyn HostOf<E, A>>>, deliver: fn(&Rc<P>, &Path, &A, &mut Cx) -> Done, moved: fn(&Rc<P>, &mut Cx)) -> Rc<Host<E, A, P>> {
-        Rc::new_cyclic(|me| Host { me: me.clone(), at: RefCell::new(at), owner: RefCell::new(Weak::new()), rows, supplier, enclosing, deliver, moved, request_height: Cell::new(0) })
+        Rc::new_cyclic(|me| Host { me: me.clone(), at: RefCell::new(at), owner: RefCell::new(Weak::new()), rows, supplier, enclosing, deliver, moved, request_height: Cell::new(0), heard: RefCell::new(Vec::new()) })
     }
 
     /// The host's place, told once the owner's node stands: a host made in the build of
@@ -1303,11 +1320,12 @@ impl<E: Level + Eq, A: OutputOf<E>, P: 'static> Host<E, A, P> {
     /// owed. A key with no place is dropped, as an answer to a place that left is.
     pub fn hear(&self, answers: &Event<Map<Path, A>>) {
         let me = self.me.clone();
-        // the subscription holds the host weakly and lives as long as the event's port
-        let _ = answers.port.subscribe(Rc::new(move |m: &Map<Path, A>, cx: &mut Cx| match me.upgrade() {
+        // the subscription holds the host weakly, and the host lets it go when it is dropped
+        let h = answers.port.subscribe(Rc::new(move |m: &Map<Path, A>, cx: &mut Cx| match me.upgrade() {
             Some(host) => host.send_down(m, cx),
             None => Ok(()),
         }));
+        self.heard.borrow_mut().push((answers.port.clone(), h));
     }
 
     fn send_down(&self, m: &Map<Path, A>, cx: &mut Cx) -> Done {

@@ -21,6 +21,7 @@ static PAINTED: AtomicBool = AtomicBool::new(false);
 /// The robot: look for red at the centre, then click there.
 #[cfg(target_os = "linux")]
 fn robot() {
+    use common::CENTRE;
     use x11_dl::{xlib, xtest};
     let (Ok(x), Ok(t)) = (xlib::Xlib::open(), xtest::Xf86vmode::open()) else {
         eprintln!("smoke: no libX11 or libXtst to click with");

@@ -576,5 +576,5 @@ fn a_closure_over_an_events_port_holds_the_event() {
     assert_eq!(source.demand(), Demand::Subscribed, "the closure holds the mapped event");
     subscribe();
     drop(subscribe);
-    assert_eq!(source.demand(), Demand::Idle, "nothing holds the port, and nothing is left behind");
+    assert_eq!(source.demand(), Demand::Subscribed, "a subscription alone keeps the event firing");
 }

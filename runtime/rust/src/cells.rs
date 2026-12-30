@@ -620,7 +620,7 @@ impl<T: Clone + 'static> Event<T> {
                 }
             }),
         );
-        let node = Rc::new(MappedNode { source: self.clone(), handle });
+        let node = Rc::new(MappedNode { source: self.clone(), handle, out: port.clone() });
         let weak = Rc::downgrade(&node);
         let fired_by: std::rc::Weak<dyn Node> = weak;
         port.owned_by(fired_by);
@@ -637,17 +637,20 @@ impl<U: Clone + 'static> Event<Option<U>> {
 
 /// The subscription behind a mapped event ([`Event::map`], [`Event::map_at`],
 /// [`Event::filter_some`]): held by the event value and, while it has a subscriber, by the
-/// event's port ([`Port::owned_by`]). Dropped, it unsubscribes from the source, so an
+/// event's port ([`Port::owned_by`]). It holds the port, as `merge_all`'s node does, so a
+/// subscription alone keeps the event firing: who subscribes unsubscribes. Dropped, it unsubscribes from the source, so an
 /// event mapped in a `rebuild`'s generation leaves nothing on an outer event that outlives
 /// the generation. It holds the source, whose own owner lives as long.
-struct MappedNode<T: Clone + 'static> {
+struct MappedNode<T: Clone + 'static, U: Clone + 'static> {
     source: Event<T>,
     handle: Handle,
+    #[allow(dead_code)]
+    out: Rc<Port<U>>,
 }
 
-impl<T: Clone + 'static> Node for MappedNode<T> {}
+impl<T: Clone + 'static, U: Clone + 'static> Node for MappedNode<T, U> {}
 
-impl<T: Clone + 'static> Drop for MappedNode<T> {
+impl<T: Clone + 'static, U: Clone + 'static> Drop for MappedNode<T, U> {
     fn drop(&mut self) {
         self.source.port.unsubscribe(self.handle);
     }
