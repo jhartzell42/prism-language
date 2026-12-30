@@ -158,9 +158,13 @@ fn ClausesBody lx, env, clauses, names, ptys, Body, label, t, ?result:
             # condition, the variant's among them; tally's `Step`, c6's `Stepping`, c8's
             # derived `Step`)
             let lxc = FixedClauseLx lx, c.params, ptys
-            let Recoded = \|i| (lxc.subst != lx.subst) and (HasOpenIndexedAssoc (Peel (Or ptys[i], TyErr))) and not (HasOpenIndexedAssoc (SubstTy lxc, (Peel (Or ptys[i], TyErr))))
-            let RecodeAt = \|i, x| XCallAt (HelperRef "recode"), [[(OutTyOf lxc, (SubstTy lxc, (Peel (Or ptys[i], TyErr))))]], [[x]]
-            let pos = Each scrutIx, \|i| if Recoded i: RustPat lxc, (Or c.params[i], dummyPat), (SubstTy lxc, (Peel (Or ptys[i], TyErr))), Owned, "{label}{ci}_{i}" else: RustPat lxc, (Or c.params[i], dummyPat), (SubstTy lxc, (Or ptys[i], TyErr)), ByRef, "{label}{ci}_{i}"
+            # (and so is one of a type the impl gives at every role, whatever the clause says of
+            # the role: `type Request r = Change`, `fn Step count, role, AddOne`,
+            # doc-associated-type-every-role-gives-one-type-matched)
+            let AtClause = \|i| AtEveryRole lxc, (SubstTy lxc, (Peel (Or ptys[i], TyErr)))
+            let Recoded = \|i| (HasOpenIndexedAssoc (SubstTy lx, (Peel (Or ptys[i], TyErr)))) and not (HasOpenIndexedAssoc (AtClause i))
+            let RecodeAt = \|i, x| XCallAt (HelperRef "recode"), [[(OutTyOf lxc, (AtClause i))]], [[x]]
+            let pos = Each scrutIx, \|i| if Recoded i: RustPat lxc, (Or c.params[i], dummyPat), (AtClause i), Owned, "{label}{ci}_{i}" else: RustPat lxc, (Or c.params[i], dummyPat), (SubstTy lxc, (Or ptys[i], TyErr)), ByRef, "{label}{ci}_{i}"
             let pas = Each (Range0 (Len scrutIx)), \|k| if Recoded (Or scrutIx[k], 0): PaBind "{label}{ci}_{Or scrutIx[k], 0}_pod" else: (Or pos[k], PatOnly PaWild).pa
             let pa = match pas:
                 [[one]]: one
@@ -178,7 +182,7 @@ fn ClausesBody lx, env, clauses, names, ptys, Body, label, t, ?result:
             let binds = Fold pos, [[]], \|acc, o| Append acc, o.binds
             # (a parameter bound by name alone, of such a type, read back at the variant's)
             let rebound = Fold (Range0 (Len names)), [[]], \|acc, i| match names[i]:
-                ? ((rs, False)): if Recoded i: Push acc, (((PlainBinder lx, (Or c.params[i], dummyPat)), (BnLocal (RecodeAt i, (XVar rs)), Owned, (OutTyOf lxc, (SubstTy lxc, (Peel (Or ptys[i], TyErr))))))) else: acc
+                ? ((rs, False)): if Recoded i: Push acc, (((PlainBinder lx, (Or c.params[i], dummyPat)), (BnLocal (RecodeAt i, (XVar rs)), Owned, (OutTyOf lxc, (AtClause i))))) else: acc
                 otherwise: acc
             let value = Body lxc, (BindAll (BindAll env1, rebound), binds), c.body
             # (and a result of such a type given back as the signature holds it, plain data)
@@ -199,6 +203,20 @@ fn ClausesBody lx, env, clauses, names, ptys, Body, label, t, ?result:
             let answered = if lxc.subst != lx.subst and atVariant != t: XCallAt (HelperRef "recode"), [[t]], [[(XRef (XBlock [[(DoLet (PaTyped (PaBind "at_variant"), atVariant), value)]], (XVar "at_variant")))]] else: if heldPlain and atBody != t and Podable atBody: XCallAt (HelperRef "recode"), [[t]], [[(XRef (XBlock [[(DoLet (PaTyped (PaBind "at_body"), atBody), value)]], (XVar "at_body")))]] else: value
             XArm(pat=pa, conds=conds, body=answered)
         Own (ArmsValue scrut, arms, "'{label}", t)
+
+# A type with each associated type whose role is open here put at the type its impl gives it
+# at every role (`type Request r = Change`), where the impl's one equation does.
+AtEveryRole: unbounded fn Lx, Ty -> Ty
+fn AtEveryRole lx, t = match t:
+    TyAssoc tr, n, a, indices: if not (HasOpenIndexedAssoc t): t else: match ImplEquationsAt lx, tr, n, a:
+        [[(("", everywhere))]]: everywhere
+        otherwise: t
+    TyCon c, args: TyCon c, (Each args, \|x| AtEveryRole lx, x)
+    TyTuple ts: TyTuple (Each ts, \|x| AtEveryRole lx, x)
+    TyArray e: TyArray (AtEveryRole lx, e)
+    TyMap k, v: TyMap (AtEveryRole lx, k), (AtEveryRole lx, v)
+    TySig sg, i: TySig sg, (AtEveryRole lx, i)
+    other: other
 
 # The type of a clause's body's value, as the checker read it.
 ClauseBodyOut: unbounded fn Lx, FnBody -> OutTy

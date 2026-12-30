@@ -1,0 +1,7 @@
+# Derived by hand: a row of each map, and nothing ever removes one.
+test both_rows_built
+
+tick 0
+  added:
+    0.0.[1].0: Ui.Label(text="one: here")
+    1.0.["b"].0: Ui.Label(text="two: here")

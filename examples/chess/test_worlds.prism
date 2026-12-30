@@ -54,7 +54,7 @@ fn HoldsText (PodTextOf game) = "file: the game's pod text; moves: {Joined (Each
 fn HoldsText OtherBytes = "file: not a game's pod text"
 
 # A viewer at the file: what it holds, in words.
-@FileView: @unit emit Ui.* | Seat.* File Viewer
+@FileView: @unit emit r | Ui.* | Seat.* File Viewer
 @FileView:
     $?bytes <- Seat.Query($query=$ Contents)                                     # 0
     Ui.Label($text=(HoldsText (HoldsOf $?bytes)))                                # 1

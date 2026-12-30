@@ -1,0 +1,21 @@
+# `never` given twice in one widget, at two event types, each to a widget whose `for` rows
+# hear it (examples/chess: a player's `never` of colors and a spectator's of names, given to
+# the library's `@HostRole`). prismc kept one port, `never_port`, for both (rustc E0308:
+# expected `Array<Color>`, found `Array<Text>`).
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+@Rows: fn $(k ==> Text), ![k] -> @unit emit Ui.*
+fn @Rows $names, !removed:
+    for k, $name <- $names:
+        $last <- "here" then (Named $name) on !removed
+        Ui.Label($text=$"{$name}: {$last}")
+
+Named: fn Text -> Text
+fn Named name = "{name} removed"
+
+@page: @unit
+@page:
+    @Rows $ {{1: "one"}}, never                                           # 0
+    @Rows $ {{"b": "two"}}, never                                         # 1

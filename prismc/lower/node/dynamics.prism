@@ -90,10 +90,13 @@ fn PartsReads bs = Fold bs, [[]], \|acc, ?b| match ?b:
     ? (BnParts inner): UnionReads acc, (PartsReads inner)
     otherwise: acc
 
-# A node that never fires (`never`).
+# A node that never fires (`never`), of a name of its own: rows hear an event by the port of
+# its name, and two `never`s of one node may be of two types
+# (two-nevers-of-different-types-to-rows).
 NeverEvent: fn Wx, OutTy -> ((EvRef, Wx))
 fn NeverEvent wx, t:
-    let ((id, wx2)) = AddGn wx, "never", t, GnNever, 0
+    let ((name, wx1)) = FreshName wx, "never"
+    let ((id, wx2)) = AddGn wx1, name, t, GnNever, 0
     (((EvRefOf wx2, id), wx2))
 
 # An event expression as a reference into the block's graph (Compiler ch. 3): a pure

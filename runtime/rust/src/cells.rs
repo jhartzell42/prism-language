@@ -255,9 +255,6 @@ impl<T: Clone> Snapshot<T> {
         };
         *s = Some(next);
         self.moved.set(if moved { Some(cx.tick()) } else { None });
-        if moved {
-            cx.structure_moved();
-        }
         self.marked.set(None);
         moved
     }
@@ -720,6 +717,31 @@ impl<T: Clone> Drop for MergeList<T> {
         for (p, h) in self.subs.borrow_mut().drain(..) {
             p.unsubscribe(h);
         }
+    }
+}
+
+/// From which tick a `rebuild` hands on what its current generation fires (prismc's
+/// `SwitchLine`, the shortcut of an `@Switch` over a `rebuild`'s name). No switch is prompt
+/// (ruling NP): a generation that replaces another at the end of `n` is the `rebuild`'s
+/// value only once `n + 1` is over, so what it fires in `n + 1` is nobody's, and it is
+/// heard from `n + 2`. The generation the block was built with is the value from the start.
+pub struct HeardFrom(Cell<Tick>);
+
+impl HeardFrom {
+    pub fn new() -> HeardFrom {
+        HeardFrom(Cell::new(0))
+    }
+    /// A generation is built in this tick, the block's first (`first`) or a later one, for
+    /// which the next tick is owed: the `rebuild`'s result moves in it.
+    pub fn built(&self, first: bool, cx: &mut Cx) {
+        if !first {
+            self.0.set(cx.tick() + 2);
+            cx.owe_tick();
+        }
+    }
+    /// Whether what the current generation fires in this tick is handed on.
+    pub fn hears(&self, cx: &Cx) -> bool {
+        cx.tick() >= self.0.get()
     }
 }
 

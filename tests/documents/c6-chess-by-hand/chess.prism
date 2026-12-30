@@ -69,8 +69,8 @@ impl ^Document ChessGame:
     # Each role hosted once, by `@HostRole`: what its host answers reaches the places a tick
     # later (ruling HO, Language ch. 6, "Tick by tick").
     fn @HostSeats seats, Supply:
-        (($players, !playersLeft, $playing)) <- @HostRole Fixed<<Player>>, seats.$player, Supply
-        (($spectators, !spectatorsLeft, $watching)) <- @HostRole Fixed<<Spectator>>, seats.$spectator, Supply
+        (($players, !playersLeft, $playing)) <- @HostRole Fixed<<Player>>, seats.$player, never, Supply
+        (($spectators, !spectatorsLeft, $watching)) <- @HostRole Fixed<<Spectator>>, seats.$spectator, never, Supply
         @ ((ChessResults($player=$players, !playersLeft=!playersLeft, $spectator=$spectators, !spectatorsLeft=!spectatorsLeft), $Merge [[$playing, $watching]]))
 
 # One request's step, by role: a player moves; a spectator's request is `Never`.
@@ -127,6 +127,7 @@ fn @ChessByHand $guests:
             Seat.Request(..): @ !Filter (?ResponseTo<<ChessGame>> role, path, !judged)
             Seat.Query(..): @ $Loaded $game                  # never nil in memory
             Seat.Leave(..): @ unit
+            Seat.Removed(..): @ unit
 
 # ---- the game as words, for the participants; the document never speaks
 

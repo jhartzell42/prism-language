@@ -1,0 +1,8 @@
+# The tests of two-nevers-of-different-types-to-rows.
+emit Ui.*
+use App.*
+
+test both_rows_built, @page:
+    build
+        => expect Ui.Label(text="one: here")
+        => expect Ui.Label(text="two: here")
