@@ -85,8 +85,9 @@ fn @SavedRun run:
 # One wire inside one program: a host over a client and a server that answers the client's one
 # `Net.Link` with the server's connection 0. The server's listener is told the connection when
 # the program starts; what the client's link sends is what the server's channel for
-# connection 0 receives, and back. It carries one link: a second client needs a listener
-# that is told two connections, a tick apart.
+# connection 0 receives, and back. What the client sends before the server has its channel
+# waits on the wire, as a network's connection keeps it. It carries one link: a second
+# client needs a listener that is told two connections, a tick apart.
 @OneWire: fn prompt @a emit Net.* | r -> @a emit r
 fn @OneWire @guest:
     !started <- @started                                                         # 0
@@ -99,9 +100,49 @@ fn @OneWire @guest:
         @Switch (!LinkSends $element)
     !downs <- for at, $element <- $tree:                                         # 3
         @Switch (!ChannelSends $element)
-    let !up = Fold (Values !ups), [[]], Append
+    !channels <- for at, $element <- $tree:                                      # 4
+        !placed <- @started
+        @ !Filter (?ChannelIn $element on !placed)
+    let !after = WireAfter $open, $held, (!MergeAll [[(Sent (Fold (Values !ups), [[]], Append)), (Opened on !channels)]])
+    $open <- False then (WireOpen !after)
+    $held <- [[]] then (WireHeld !after)
+    let !up = !Filter (?WireBrings !after)
     let !down = Fold (Values !downs), [[]], Append
     @ result
+
+# What happens on the wire in a tick, and what it is after: whether the server has its
+# channel, what waits for it, and what the wire brings it now.
+type Happening = choice:
+    Sent [Message]
+    Opened
+derive ^Eq
+
+type Wire = record:
+    open: Bool
+    held: [Message]
+    brings: [Message]
+
+WireAfter: fn Bool, [Message], [Happening] -> Wire
+fn WireAfter open, held, happenings:
+    let all = Fold happenings, held, \|kept, one| match one:
+        Sent messages: Append kept, messages
+        Opened: kept
+    let isOpen = Fold happenings, open, \|found, one| found or one == Opened
+    if isOpen: Wire(open=True, held=[[]], brings=all) else: Wire(open=False, held=all, brings=[[]])
+
+WireOpen: fn Wire -> Bool
+fn WireOpen wire = wire.open
+
+WireHeld: fn Wire -> [Message]
+fn WireHeld wire = wire.held
+
+?WireBrings: fn Wire -> ?[Message]
+fn ?WireBrings wire = if (Len wire.brings) == 0: nil else: ? wire.brings
+
+?ChannelIn: fn Elem (Net.* | r) -> ?unit
+fn ?ChannelIn element = match element:
+    Net.Channel(..): ? unit
+    otherwise: nil
 
 !LinkSends: fn Elem (Net.* | r) -> ![Message]
 fn !LinkSends element = match element:
