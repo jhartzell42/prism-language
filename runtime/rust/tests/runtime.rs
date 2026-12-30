@@ -567,10 +567,14 @@ fn an_event_mapped_and_let_go_leaves_nothing_behind() {
 /// event value was handed to it.
 #[test]
 fn a_closure_over_an_events_port_holds_the_event() {
+    // as `event_blueprint` does: the closure leaves the function the event was given to
+    fn subscribes_later(e: Event<Int>) -> impl Fn() -> Handle {
+        move || e.port.subscribe(Rc::new(|_: &Int, _: &mut Cx| -> Done { Ok(()) }))
+    }
     let source: Rc<Port<Int>> = Rc::new(Port::new());
-    let mapped = Event::of(&source).map(|v| v.clone());
-    let subscribe = move || mapped.port.subscribe(Rc::new(|_: &Int, _: &mut Cx| -> Done { Ok(()) }));
+    let subscribe = subscribes_later(Event::of(&source).map(|v| v.clone()));
     assert_eq!(source.demand(), Demand::Subscribed, "the closure holds the mapped event");
     subscribe();
     drop(subscribe);
+    assert_eq!(source.demand(), Demand::Idle, "nothing holds the port, and nothing is left behind");
 }
