@@ -1,0 +1,22 @@
+# Derived by hand: generation 0's start at 1; the click at 2 builds generation 1 at its end; the press at 3 fires generation 0's event, which both switches still hold.
+test a_press_in_the_owed_tick
+
+tick 0
+  added:
+    0: Ui.Button(label="Again")
+    1: Ui.Button(label="Press")
+    4: Ui.Label(text="named=0 other=0")
+
+tick 1
+  changed:
+    4: Ui.Label(text="named=1 other=1")
+
+tick 2
+  in:
+    0: click
+
+tick 3
+  in:
+    1: click
+  changed:
+    4: Ui.Label(text="named=2 other=2")

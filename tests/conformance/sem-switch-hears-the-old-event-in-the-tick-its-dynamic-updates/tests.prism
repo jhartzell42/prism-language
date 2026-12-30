@@ -1,0 +1,10 @@
+# The tests of sem-switch-hears-the-old-event-in-the-tick-its-dynamic-updates.
+emit Ui.*
+use App.*
+
+test a_press_in_the_owed_tick, @births:
+    build
+    tick
+    click Ui.Button(label="Again")
+    click Ui.Button(label="Press")
+        => expect Ui.Label(text="named=2 other=2")

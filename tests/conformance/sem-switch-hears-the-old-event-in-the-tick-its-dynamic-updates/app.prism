@@ -1,0 +1,28 @@
+# In the tick its dynamic updates, a switch hears the event it held before (ruling NP), and
+# that event may still fire: generation 0's is `!started <| (unit on !press)`, and `!press`
+# is the page's own, alive when generation 0 is gone. So the press at 3, the tick owed for
+# generation 1, is heard through generation 0's event, as Reflex's `switchDyn` would have it,
+# and through no other. The switch over the list hears it; the one by the `rebuild`'s name
+# does not, since prismc has silenced generation 0 with its widget (`leave_row`).
+# Fails until Jimmy rules what an event does whose widget has left (claude/bugs/
+# event-of-a-widget-that-left.md).
+# Written by Claude, 30 December 2026; subject to change.
+emit Ui.*
+test mod Tests
+
+@births: @unit
+@births:
+    !again <- Ui.Button($label=$"Again")                     # 0
+    $generation <- 0 then $generation + 1 on !again
+    !press <- Ui.Button($label=$"Press")                     # 1
+    $!born <- rebuild $generation:                          # 2/#g
+        !started <- @started                                # 2/#g/0
+        @ !started <| (unit on !press)
+    $listed <- rebuild $generation:                         # 3/#g
+        !started <- @started                                # 3/#g/0
+        @ [[(!started <| (unit on !press))]]
+    !named <- @Switch $!born
+    !other <- @Switch (!MergeAll $listed)
+    $named <- 0 then $named + 1 on !named
+    $other <- 0 then $other + 1 on !other
+    Ui.Label($text=$"named={$named} other={$other}")         # 4

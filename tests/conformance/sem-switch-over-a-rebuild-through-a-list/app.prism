@@ -3,8 +3,7 @@
 # `@Flatten`": one rule for every dynamic of events). prismc writes no switch for the
 # first, an optimization (`SwitchLine`, prismc/lower/node/switch.prism), and a program must
 # not be able to tell.
-# No switch is prompt (ruling NP), so both miss what a new generation fires in its first
-# tick: its start, and a press that comes then.
+# No switch is prompt (ruling NP), so both miss what a new generation fires as it starts.
 # Written by Claude, 29 December 2026; subject to change.
 emit Ui.*
 test mod Tests

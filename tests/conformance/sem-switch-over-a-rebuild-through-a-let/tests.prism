@@ -11,8 +11,3 @@ test the_same_events_are_heard, @births:
         => expect Ui.Label(text="named=1 other=1")
     click Ui.Button(label="Press")
         => expect Ui.Label(text="named=2 other=2")
-    click Ui.Button(label="Again")
-    click Ui.Button(label="Press")
-        => expect Ui.Label(text="named=2 other=2")
-    click Ui.Button(label="Press")
-        => expect Ui.Label(text="named=3 other=3")
