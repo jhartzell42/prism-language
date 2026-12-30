@@ -561,6 +561,13 @@ pub struct Event<T> {
     pub port: Rc<Port<T>>,
 }
 
+/// It does nothing, and is needed: a `move` closure takes only the fields it names, so one
+/// that names `e.port` would drop `e.owner`, and with it the node that fires the port. A type
+/// that drops is taken whole. The same holds for [`Dynamic`].
+impl<T> Drop for Event<T> {
+    fn drop(&mut self) {}
+}
+
 impl<T> Clone for Event<T> {
     fn clone(&self) -> Event<T> {
         Event { owner: self.owner.clone(), port: self.port.clone() }
@@ -830,6 +837,11 @@ pub struct Dynamic<T> {
     pub owner: Option<Rc<dyn Node>>,
     pub read: Rc<dyn Fn(&Cx) -> T>,
     pub updates: Rc<Port<()>>,
+}
+
+/// Taken whole by a closure that names one field, as an [`Event`] is.
+impl<T> Drop for Dynamic<T> {
+    fn drop(&mut self) {}
 }
 
 impl<T> Clone for Dynamic<T> {

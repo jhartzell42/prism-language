@@ -561,3 +561,16 @@ fn an_event_mapped_and_let_go_leaves_nothing_behind() {
     leaves_nothing_behind(|ev| ev.map_at(|v, _| v.clone()));
     leaves_nothing_behind(|ev| ev.filter_some());
 }
+
+/// A closure that names an event's port alone still holds the node that fires it: a
+/// supplier's answer (`event_blueprint`) subscribes when its row is built, long after the
+/// event value was handed to it.
+#[test]
+fn a_closure_over_an_events_port_holds_the_event() {
+    let source: Rc<Port<Int>> = Rc::new(Port::new());
+    let mapped = Event::of(&source).map(|v| v.clone());
+    let subscribe = move || mapped.port.subscribe(Rc::new(|_: &Int, _: &mut Cx| -> Done { Ok(()) }));
+    assert_eq!(source.demand(), Demand::Subscribed, "the closure holds the mapped event");
+    subscribe();
+    drop(subscribe);
+}
